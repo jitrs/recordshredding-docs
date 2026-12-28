@@ -26,8 +26,10 @@
 
 ## 性能实测
 
-> **测试硬件与环境**：AMD Ryzen 9 9950X3D (16 核 32 线程) · 128 GiB RAM · Samsung SSD 9100 PRO 2TB NVMe · Linux 6.12 (x86_64) · Python 3.12.16
-> **测试规模与复现**：`pytest tests/test_perf_smoke.py -s`（50,000 行 × 50 标的 × 3 列，原始 Arrow 约 `1.14 MiB`，Python 峰值内存约 `2.29 MiB`）
+- **硬件**：AMD Ryzen 9 9950X3D (16C / 32T) / 128 GiB RAM / Samsung SSD 9100 PRO 2TB NVMe
+- **系统**：Linux 6.12 (`x86_64`) / Python 3.12.16
+- **数据集**：50,000 行 × 50 标的 × 3 列（原始 Arrow `1.14 MiB`，Python 峰值内存 `2.29 MiB`）
+- **复现命令**：`pytest tests/test_perf_smoke.py -s`
 
 ### 存储、读取与冷归档吞吐
 

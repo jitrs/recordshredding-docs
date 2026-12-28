@@ -26,8 +26,10 @@ Analytics and high-frequency time-series workloads face a fundamental storage tr
 
 ## Performance Benchmarks
 
-> **Hardware & Environment**: AMD Ryzen 9 9950X3D (16C / 32T) · 128 GiB RAM · Samsung SSD 9100 PRO 2TB NVMe · Linux 6.12 (x86_64) · Python 3.12.16
-> **Workload & Repro**: `pytest tests/test_perf_smoke.py -s` (50,000 rows × 50 series × 3 cols, raw Arrow `1.14 MiB`, Python peak RAM `2.29 MiB`)
+- **Hardware**: AMD Ryzen 9 9950X3D (16C / 32T) / 128 GiB RAM / Samsung SSD 9100 PRO 2TB NVMe
+- **OS & Runtime**: Linux 6.12 (`x86_64`) / Python 3.12.16
+- **Dataset**: 50,000 rows × 50 series × 3 cols (raw Arrow `1.14 MiB`, Python peak RAM `2.29 MiB`)
+- **Reproduce**: `pytest tests/test_perf_smoke.py -s`
 
 ### Storage, Zero-Copy Reads & Cold Export
 
