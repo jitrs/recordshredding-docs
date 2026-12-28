@@ -9,7 +9,7 @@ Analytics and high-frequency time-series workloads face a fundamental storage tr
 - **Columnar storage (e.g., Parquet) computes fast but inserts slowly**: contiguous column layout gives high vectorized scan speed, column pruning, and compression, but writes require batching, re-encoding, and rewriting files—making low-latency live appends impractical and leaving data unreadable until closed.
 - **Row-oriented storage (e.g., logs / row stores) inserts fast but computes slowly**: sequential appends achieve low write latency, but aggregations, filters, and feature pipelines must read entire rows and shred them into columns in memory, causing poor cache locality and read amplification.
 
-`recordshredding` eliminates this trade-off—**combining row-store real-time append latency with columnar zero-copy vectorized compute**.
+`recordshredding` is a columnar **embedded database / storage engine** built to eliminate this trade-off—**combining row-store real-time append latency with columnar zero-copy vectorized compute**.
 
 ## Performance Benchmarks
 
@@ -121,6 +121,7 @@ All scripts below are standalone, runnable long-lived service examples (open `St
 | [06_wide_table_service.py](examples/06_wide_table_service.py) | **Combined wide table**: per-tick [ringstate](https://jitrs.github.io/ringstate-docs/) compute merged into one wide store with column projection |
 | [07_multithread_in_memory_swmr.py](examples/07_multithread_in_memory_swmr.py) | **In-process multi-thread SWMR (zero disk I/O)**: 1 writer thread computes live [ringstate](https://jitrs.github.io/ringstate-docs/) indicators into `in_memory()` while 3 reader threads query concurrently |
 | [08_live_multitimeframe_e2e.py](examples/08_live_multitimeframe_e2e.py) | **Multi-thread + multi-timeframe + disk E2E**: 1 writer thread ([ringstate](https://jitrs.github.io/ringstate-docs/) `LiveEngine.put` → 1s `commit_at`/`flush` → 8 disk tables for `15s`/`1m`/`5m`/`15m`/`1h`) + 3 concurrent reader threads |
+| [09_multiprocess_swmr_and_write_lock.py](examples/09_multiprocess_swmr_and_write_lock.py) | **Multi-process SWMR + write-lock exclusion**: 1 writer + 2 concurrent readers on the same dataset while a contending 2nd writer is immediately rejected by `.writer.lock`, with clean takeover after exit |
 
 ## FAQ
 

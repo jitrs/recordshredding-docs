@@ -9,7 +9,7 @@
 - **列式存储（如 Parquet）计算快、插入慢**：同一列数据连续存放，向量化扫描、列裁剪和压缩效率极高；但写入时必须整块攒批、重编码、重写文件，无法做到低延迟实时追加，且写完前通常不可读。
 - **行式存储（如传统日志/行存数据库）插入快、计算慢**：每条记录顺序追加，写入延迟极低；但做聚合、筛选或特征计算时，必须把整行读入内存再拆列，缓存命中率低、I/O 放大严重。
 
-`recordshredding` 正是为了打破这一取舍——**同时兼顾行式的实时低延迟追加，与列式的零拷贝向量化计算**。
+`recordshredding` 是一款面向实时高频时序与分析场景的列式**嵌入式数据库 / 存储引擎**，旨在打破这一取舍——**同时兼顾行式的实时低延迟追加，与列式的零拷贝向量化计算**。
 
 ## 性能实测
 
@@ -121,6 +121,7 @@ with rshd.open("./data/ticks", schema=schema) as store:
 | [06_wide_table_service.py](examples/06_wide_table_service.py) | **双表合一**：逐 tick 经 [ringstate](https://jitrs.github.io/ringstate-docs/) 计算后合成单宽表写入 + 按列裁剪读取 |
 | [07_multithread_in_memory_swmr.py](examples/07_multithread_in_memory_swmr.py) | **同进程多线程一写多读（零写盘）**：1 个写线程经 [ringstate](https://jitrs.github.io/ringstate-docs/) `LiveEngine` 写纯内存 `Store`，3 个读线程并发零拷贝读取实时指标 |
 | [08_live_multitimeframe_e2e.py](examples/08_live_multitimeframe_e2e.py) | **多线程 + 多周期 + 写盘 E2E**：1 写线程（单条 tick → [ringstate](https://jitrs.github.io/ringstate-docs/) `LiveEngine.put` → 每秒 `commit_at`/`flush` → `15s`/`1m`/`5m`/`15m`/`1h` 8 表落盘）+ 3 读线程并发零拷贝查热表 |
+| [09_multiprocess_swmr_and_write_lock.py](examples/09_multiprocess_swmr_and_write_lock.py) | **多进程一写多读 + 写锁互斥**：1 写进程 + 2 读进程无锁并发读同一目录，第 2 个冲突写进程立刻被 `.writer.lock` 拦截，主写退出后自动释放锁无缝接管 |
 
 ## 常见问题
 
