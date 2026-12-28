@@ -90,7 +90,12 @@ class InMemorySignalHub:
         self.audit_engine = rs.BatchEngine.compile(AUDIT_SCRIPT)
         self.first_batch_ready = threading.Event()
         self.writer_done = threading.Event()
+        self._print_lock = threading.Lock()
         self.writer_rows = 0
+
+    def _log(self, tag: str, msg: str) -> None:
+        with self._print_lock:
+            print(f"[{tag}] {msg}", flush=True)
 
     def _writer_loop(self, total_ticks: int, stats: ThreadStats) -> None:
         """单写线程：逐 tick 喂入 LiveEngine，commit_at 产出实时指标并追加到共享内存 Store。"""
@@ -130,6 +135,11 @@ class InMemorySignalHub:
                     stats.rows_seen += summary.rows_written
                     stats.events += 1
                     self.first_batch_ready.set()
+                    if step in (0, 25, 50, total_ticks - 1):
+                        self._log(
+                            "writer",
+                            f"tick={step + 1}/{total_ticks} 已写入总行数={self.writer_rows} (最新 ts_ms={ts_ms})",
+                        )
 
                 # 模拟实时行情到达节奏，让多个读线程并发观测到持续增长的水位
                 time.sleep(0.0005)
@@ -155,12 +165,27 @@ class InMemorySignalHub:
                 if tbl.num_rows > 0:
                     stats.rows_seen += tbl.num_rows
                     ts_col = tbl.column("ts_ms").to_pylist()
+                    price_col = tbl.column("price").to_pylist()
                     ma5_col = tbl.column("ma5").to_pylist()
                     ma20_col = tbl.column("ma20").to_pylist()
+                    vwap5_col = tbl.column("vwap5").to_pylist()
                     last_ts = int(ts_col[-1])
                     for m5, m20 in zip(ma5_col, ma20_col, strict=True):
                         if m5 is not None and m20 is not None and m5 > m20:
                             stats.events += 1
+                    if stats.reads in (1, 15, 30) or done_now:
+                        p = price_col[-1]
+                        m5 = ma5_col[-1]
+                        m20 = ma20_col[-1]
+                        vw = vwap5_col[-1]
+                        m5_s = f"{m5:.2f}" if m5 is not None else "NaN"
+                        m20_s = f"{m20:.2f}" if m20 is not None else "NaN"
+                        vw_s = f"{vw:.2f}" if vw is not None else "NaN"
+                        self._log(
+                            "reader-trend",
+                            f"read#{stats.reads} +{tbl.num_rows}行(累计 {stats.rows_seen}) | "
+                            f"{symbol} price={p:.2f} ma5={m5_s} ma20={m20_s} vwap5={vw_s}",
+                        )
                 if done_now:
                     break
                 time.sleep(0.001)
@@ -181,17 +206,26 @@ class InMemorySignalHub:
                     stats.rows_seen = tbl.num_rows
                     # 取最新时间戳截面上的最大 |cs_z|
                     latest_ts = tbl.column("ts_ms")[-1].as_py()
-                    cs_vals = [
-                        abs(z)
-                        for ts, z in zip(
+                    cs_pairs = [
+                        (sym, float(z))
+                        for ts, sym, z in zip(
                             tbl.column("ts_ms").to_pylist(),
+                            tbl.column("symbol").to_pylist(),
                             tbl.column("cs_z").to_pylist(),
                             strict=True,
                         )
                         if ts == latest_ts and z is not None
                     ]
-                    if cs_vals and max(cs_vals) > 0.5:
-                        stats.events += 1
+                    if cs_pairs:
+                        top_sym, top_z = max(cs_pairs, key=lambda item: abs(item[1]))
+                        if abs(top_z) > 0.5:
+                            stats.events += 1
+                        if stats.reads in (1, 10, 20) or done_now:
+                            self._log(
+                                "reader-cs",
+                                f"read#{stats.reads} 当前表={tbl.num_rows}行 | "
+                                f"最新截面最大 |cs_z|: {top_sym} ({top_z:+.3f})",
+                            )
                 if done_now:
                     break
                 time.sleep(0.002)
@@ -212,6 +246,16 @@ class InMemorySignalHub:
                     audit_out = self.audit_engine.eval(tbl)
                     stats.rows_seen = audit_out.num_rows
                     stats.events += 1
+                    if stats.events in (1, 8, 15) or done_now:
+                        last_spread = audit_out.column("spread")[-1].as_py()
+                        last_vol = audit_out.column("vol10")[-1].as_py()
+                        sp_s = f"{last_spread:+.5f}" if last_spread is not None else "NaN"
+                        vl_s = f"{last_vol:.3f}" if last_vol is not None else "NaN"
+                        self._log(
+                            "reader-audit",
+                            f"Batch复核#{stats.events} 扫描={audit_out.num_rows}行 | "
+                            f"末行 spread={sp_s} vol10={vl_s}",
+                        )
                 if done_now:
                     break
                 time.sleep(0.003)
