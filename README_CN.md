@@ -31,32 +31,23 @@
 - **数据集**：50,000 行 × 50 标的 × 3 列（原始 Arrow `1.14 MiB`，Python 峰值内存 `2.29 MiB`）
 - **复现命令**：`pytest tests/test_perf_smoke.py -s`
 
-### 存储、读取与冷归档吞吐
-
 | 场景 | 行数 | 耗时 | 吞吐 | 说明 |
 | :--- | ---: | ---: | ---: | :--- |
 | 纯内存批量写入 | 50,000 | 4.70 ms | 10.64 M rows/s | 匿名共享内存 |
+| 纯内存流式追加（200 × 100 行） | 20,000 | 2.47 ms | 8.09 M rows/s | 高频小批写入 |
 | 纯内存零拷贝全量读取 | 50,000 | 0.47 ms | 105.96 M rows/s | Arrow Table |
 | 纯内存单标的 + 时间窗裁剪 | 101 | 0.02 ms | 5.70 M rows/s | 10% 窗口下推 |
 | 磁盘热段批量写入 | 50,000 | 4.89 ms | 10.23 M rows/s | 无 `fsync` |
 | 磁盘热段持久化检查点 | 50,000 | 11.54 ms | 4.33 M rows/s | `checkpoint()` + `fsync` |
+| 磁盘热段封口截断 | 50,000 | 7.33 ms | 6.83 M rows/s | `seal()`（`1.83 MiB`） |
 | 磁盘热段零拷贝全量读取 | 50,000 | 0.92 ms | 54.55 M rows/s | Arrow Table |
 | 冷热混合全量读取 | 55,000 | 2.11 ms | 26.05 M rows/s | 同分区冷 + 热合并 |
 | 导出 Parquet (Zstd) | 55,000 | 11.36 ms | 4.84 M rows/s | `36.4 KiB`（相对原始 Arrow **35.4×** 压缩） |
 | 导出 Vortex (Zstd) | 55,000 | 17.19 ms | 3.20 M rows/s | `114.7 KiB`（相对原始 Arrow **11.2×** 压缩） |
 | 导出 Feather | 55,000 | 3.02 ms | 18.22 M rows/s | `1.30 MiB` |
-
-### 存算一体特征计算对比（5 项窗口 + 截面指标：`ma5 / ma20 / sd20 / z20 / cs_z`）
-
-| 模式与引擎 | 行数 | 耗时 | 吞吐 | 相对加速 |
-| :--- | ---: | ---: | ---: | :--- |
-| **批量 50,000 行（纯内存）** · [ringstate](https://jitrs.github.io/ringstate-docs/) Batch | 50,000 | **10.55 ms** | **4.74 M rows/s** | **2.6× DuckDB / 1.5× Polars** |
-| **批量 50,000 行（纯内存）** · Polars Window | 50,000 | 15.87 ms | 3.15 M rows/s | — |
-| **批量 50,000 行（纯内存）** · DuckDB Window | 50,000 | 27.85 ms | 1.80 M rows/s | — |
-| **流式 200 ticks × 50 标的** · [ringstate](https://jitrs.github.io/ringstate-docs/) `step` | 10,000 | **14.93 ms** | **669.8 K rows/s** | **44.8× DuckDB / 27.0× Polars** |
-| **流式 200 ticks × 50 标的** · [ringstate](https://jitrs.github.io/ringstate-docs/) Batch | 10,000 | 125.82 ms | 79.5 K rows/s | 5.3× DuckDB / 3.2× Polars |
-| **流式 200 ticks × 50 标的** · Polars Window | 10,000 | 403.24 ms | 24.8 K rows/s | — |
-| **流式 200 ticks × 50 标的** · DuckDB Window | 10,000 | 669.58 ms | 14.9 K rows/s | — |
+| 搭配 [ringstate](https://jitrs.github.io/ringstate-docs/) 批量计算（5 指标） | 50,000 | 10.55 ms | 4.74 M rows/s | 纯内存 `ma5/ma20/sd20/z20/cs_z` |
+| 搭配 [ringstate](https://jitrs.github.io/ringstate-docs/) 磁盘热段批量计算（5 指标） | 50,000 | 8.55 ms | 5.85 M rows/s | 磁盘热段 `ma5/ma20/sd20/z20/cs_z` |
+| 搭配 [ringstate](https://jitrs.github.io/ringstate-docs/) 流式 `step`（200 ticks） | 10,000 | 14.93 ms | 669.8 K rows/s | 每 tick 增量更新 5 指标 |
 
 ## 四种存储与分层模式
 

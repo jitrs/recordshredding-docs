@@ -31,32 +31,23 @@ Analytics and high-frequency time-series workloads face a fundamental storage tr
 - **Dataset**: 50,000 rows × 50 series × 3 cols (raw Arrow `1.14 MiB`, Python peak RAM `2.29 MiB`)
 - **Reproduce**: `pytest tests/test_perf_smoke.py -s`
 
-### Storage, Zero-Copy Reads & Cold Export
-
 | Scenario | Rows | Latency | Throughput | Notes |
 | :--- | ---: | ---: | ---: | :--- |
 | In-Memory Batch Append | 50,000 | 4.70 ms | 10.64 M rows/s | Anonymous shared memory |
+| In-Memory Streaming Append (200 × 100 rows) | 20,000 | 2.47 ms | 8.09 M rows/s | Small-batch per-call overhead |
 | In-Memory Zero-Copy Full Read | 50,000 | 0.47 ms | 105.96 M rows/s | Arrow Table |
 | In-Memory Series + Time Window | 101 | 0.02 ms | 5.70 M rows/s | 10% window pushdown |
 | On-Disk Hot Batch Append | 50,000 | 4.89 ms | 10.23 M rows/s | No `fsync` |
 | On-Disk Durable Checkpoint | 50,000 | 11.54 ms | 4.33 M rows/s | `checkpoint()` + `fsync` |
+| On-Disk Seal + Truncate | 50,000 | 7.33 ms | 6.83 M rows/s | `seal()` (`1.83 MiB`) |
 | On-Disk Zero-Copy Full Read | 50,000 | 0.92 ms | 54.55 M rows/s | Arrow Table |
 | Hybrid Cold + Hot Full Read | 55,000 | 2.11 ms | 26.05 M rows/s | Same partition merged |
 | Export Parquet (Zstd) | 55,000 | 11.36 ms | 4.84 M rows/s | `36.4 KiB` (**35.4×** vs raw Arrow) |
 | Export Vortex (Zstd) | 55,000 | 17.19 ms | 3.20 M rows/s | `114.7 KiB` (**11.2×** vs raw Arrow) |
 | Export Feather | 55,000 | 3.02 ms | 18.22 M rows/s | `1.30 MiB` |
-
-### Unified Storage + Compute (5 Window & Cross-Section Features: `ma5 / ma20 / sd20 / z20 / cs_z`)
-
-| Mode & Engine | Rows | Latency | Throughput | Speedup |
-| :--- | ---: | ---: | ---: | :--- |
-| **Batch 50,000 rows (In-Memory)** · [ringstate](https://jitrs.github.io/ringstate-docs/) Batch | 50,000 | **10.55 ms** | **4.74 M rows/s** | **2.6× DuckDB / 1.5× Polars** |
-| **Batch 50,000 rows (In-Memory)** · Polars Window | 50,000 | 15.87 ms | 3.15 M rows/s | — |
-| **Batch 50,000 rows (In-Memory)** · DuckDB Window | 50,000 | 27.85 ms | 1.80 M rows/s | — |
-| **Streaming 200 ticks × 50 series** · [ringstate](https://jitrs.github.io/ringstate-docs/) `step` | 10,000 | **14.93 ms** | **669.8 K rows/s** | **44.8× DuckDB / 27.0× Polars** |
-| **Streaming 200 ticks × 50 series** · [ringstate](https://jitrs.github.io/ringstate-docs/) Batch | 10,000 | 125.82 ms | 79.5 K rows/s | 5.3× DuckDB / 3.2× Polars |
-| **Streaming 200 ticks × 50 series** · Polars Window | 10,000 | 403.24 ms | 24.8 K rows/s | — |
-| **Streaming 200 ticks × 50 series** · DuckDB Window | 10,000 | 669.58 ms | 14.9 K rows/s | — |
+| [ringstate](https://jitrs.github.io/ringstate-docs/) Batch Compute (5 features, In-Memory) | 50,000 | 10.55 ms | 4.74 M rows/s | `ma5/ma20/sd20/z20/cs_z` |
+| [ringstate](https://jitrs.github.io/ringstate-docs/) Batch Compute (5 features, On-Disk) | 50,000 | 8.55 ms | 5.85 M rows/s | `ma5/ma20/sd20/z20/cs_z` |
+| [ringstate](https://jitrs.github.io/ringstate-docs/) Streaming `step` (200 ticks) | 10,000 | 14.93 ms | 669.8 K rows/s | Incremental 5 features/tick |
 
 ## Four Storage & Tiering Modes
 
