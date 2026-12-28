@@ -11,7 +11,26 @@
 
 `recordshredding` 正是为了打破这一取舍——**同时兼顾行式的实时低延迟追加，与列式的零拷贝向量化计算**。
 
-### 核心原理
+## 性能实测
+
+| 场景 | 行数 | 耗时 | 吞吐 | 说明 |
+| :--- | ---: | ---: | ---: | :--- |
+| 纯内存批量写入 | 50,000 | 4.70 ms | 10.64 M rows/s | 实时追加（匿名共享内存） |
+| 纯内存流式追加（200 × 100 行） | 20,000 | 2.47 ms | 8.09 M rows/s | 高频小批实时写入 |
+| 磁盘热段批量写入 | 50,000 | 4.89 ms | 10.23 M rows/s | 实时追加（`mmap`，无 `fsync`） |
+| 纯内存零拷贝全量读取 | 50,000 | 0.47 ms | 105.96 M rows/s | Arrow Table 零拷贝直出 |
+| 磁盘热段零拷贝全量读取 | 50,000 | 0.92 ms | 54.55 M rows/s | Arrow Table 零拷贝直出 |
+| 纯内存单标的 + 时间窗裁剪 | 101 | 0.02 ms | 5.70 M rows/s | 10% 窗口下推 |
+| 搭配 [ringstate](https://jitrs.github.io/ringstate-docs/) 批量计算（5 指标） | 50,000 | 10.55 ms | 4.74 M rows/s | 纯内存 `ma5/ma20/sd20/z20/cs_z` |
+| 搭配 [ringstate](https://jitrs.github.io/ringstate-docs/) 磁盘热段批量计算（5 指标） | 50,000 | 8.55 ms | 5.85 M rows/s | 磁盘热段 `ma5/ma20/sd20/z20/cs_z` |
+| 搭配 [ringstate](https://jitrs.github.io/ringstate-docs/) 流式 `step`（200 ticks） | 10,000 | 14.93 ms | 669.8 K rows/s | 每 tick 增量更新 5 指标 |
+
+- **硬件**：AMD Ryzen 9 9950X3D (16C / 32T) / 128 GiB RAM / Samsung SSD 9100 PRO 2TB NVMe
+- **系统**：Linux 6.12 (`x86_64`) / Python 3.12.16
+- **数据集**：50,000 行 × 50 标的 × 3 列（原始 Arrow `1.14 MiB`，Python 峰值内存 `2.29 MiB`）
+- **复现命令**：`pytest tests/test_perf_smoke.py -s`
+
+## 核心原理
 
 1. **写入即拆列（Columnar Shredding）**
    写入时直接按固定 Schema 拆列，顺序写入 64 字节对齐的 `mmap` 或匿名共享内存列式页；只需顺序拷贝并推进原子行水位，无需锁表或重写历史数据。
@@ -23,31 +42,6 @@
    - **进程内**：单写多读共享同一块列式内存，免队列序列化与多份副本，低延迟、低内存占用。
    - **跨进程**：写进程、计算进程与查询进程直接映射同一份热数据，借由 OS 页缓存共享物理内存，免二次转发且天然隔离进程故障域。
    - **写锁保障**：写入端通过操作系统独占文件锁（进程退出或崩溃自动释放）与进程内互斥锁确保单写者安全，避免双写冲突；读端全程无锁，按原子水位并发读取，读写互不阻塞。
-
-## 性能实测
-
-- **硬件**：AMD Ryzen 9 9950X3D (16C / 32T) / 128 GiB RAM / Samsung SSD 9100 PRO 2TB NVMe
-- **系统**：Linux 6.12 (`x86_64`) / Python 3.12.16
-- **数据集**：50,000 行 × 50 标的 × 3 列（原始 Arrow `1.14 MiB`，Python 峰值内存 `2.29 MiB`）
-- **复现命令**：`pytest tests/test_perf_smoke.py -s`
-
-| 场景 | 行数 | 耗时 | 吞吐 | 说明 |
-| :--- | ---: | ---: | ---: | :--- |
-| 纯内存批量写入 | 50,000 | 4.70 ms | 10.64 M rows/s | 匿名共享内存 |
-| 纯内存流式追加（200 × 100 行） | 20,000 | 2.47 ms | 8.09 M rows/s | 高频小批写入 |
-| 纯内存零拷贝全量读取 | 50,000 | 0.47 ms | 105.96 M rows/s | Arrow Table |
-| 纯内存单标的 + 时间窗裁剪 | 101 | 0.02 ms | 5.70 M rows/s | 10% 窗口下推 |
-| 磁盘热段批量写入 | 50,000 | 4.89 ms | 10.23 M rows/s | 无 `fsync` |
-| 磁盘热段持久化检查点 | 50,000 | 11.54 ms | 4.33 M rows/s | `checkpoint()` + `fsync` |
-| 磁盘热段封口截断 | 50,000 | 7.33 ms | 6.83 M rows/s | `seal()`（`1.83 MiB`） |
-| 磁盘热段零拷贝全量读取 | 50,000 | 0.92 ms | 54.55 M rows/s | Arrow Table |
-| 冷热混合全量读取 | 55,000 | 2.11 ms | 26.05 M rows/s | 同分区冷 + 热合并 |
-| 导出 Parquet (Zstd) | 55,000 | 11.36 ms | 4.84 M rows/s | `36.4 KiB`（相对原始 Arrow **35.4×** 压缩） |
-| 导出 Vortex (Zstd) | 55,000 | 17.19 ms | 3.20 M rows/s | `114.7 KiB`（相对原始 Arrow **11.2×** 压缩） |
-| 导出 Feather | 55,000 | 3.02 ms | 18.22 M rows/s | `1.30 MiB` |
-| 搭配 [ringstate](https://jitrs.github.io/ringstate-docs/) 批量计算（5 指标） | 50,000 | 10.55 ms | 4.74 M rows/s | 纯内存 `ma5/ma20/sd20/z20/cs_z` |
-| 搭配 [ringstate](https://jitrs.github.io/ringstate-docs/) 磁盘热段批量计算（5 指标） | 50,000 | 8.55 ms | 5.85 M rows/s | 磁盘热段 `ma5/ma20/sd20/z20/cs_z` |
-| 搭配 [ringstate](https://jitrs.github.io/ringstate-docs/) 流式 `step`（200 ticks） | 10,000 | 14.93 ms | 669.8 K rows/s | 每 tick 增量更新 5 指标 |
 
 ## 四种存储与分层模式
 

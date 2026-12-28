@@ -11,7 +11,26 @@ Analytics and high-frequency time-series workloads face a fundamental storage tr
 
 `recordshredding` eliminates this trade-off—**combining row-store real-time append latency with columnar zero-copy vectorized compute**.
 
-### Core Principles
+## Performance Benchmarks
+
+| Scenario | Rows | Latency | Throughput | Notes |
+| :--- | ---: | ---: | ---: | :--- |
+| In-Memory Batch Append | 50,000 | 4.70 ms | 10.64 M rows/s | Live append (anonymous shared memory) |
+| In-Memory Streaming Append (200 × 100 rows) | 20,000 | 2.47 ms | 8.09 M rows/s | High-frequency small-batch append |
+| On-Disk Hot Batch Append | 50,000 | 4.89 ms | 10.23 M rows/s | Live append (`mmap`, no `fsync`) |
+| In-Memory Zero-Copy Full Read | 50,000 | 0.47 ms | 105.96 M rows/s | Zero-copy Arrow Table |
+| On-Disk Zero-Copy Full Read | 50,000 | 0.92 ms | 54.55 M rows/s | Zero-copy Arrow Table |
+| In-Memory Series + Time Window | 101 | 0.02 ms | 5.70 M rows/s | 10% window pushdown |
+| [ringstate](https://jitrs.github.io/ringstate-docs/) Batch Compute (5 features, In-Memory) | 50,000 | 10.55 ms | 4.74 M rows/s | `ma5/ma20/sd20/z20/cs_z` |
+| [ringstate](https://jitrs.github.io/ringstate-docs/) Batch Compute (5 features, On-Disk) | 50,000 | 8.55 ms | 5.85 M rows/s | `ma5/ma20/sd20/z20/cs_z` |
+| [ringstate](https://jitrs.github.io/ringstate-docs/) Streaming `step` (200 ticks) | 10,000 | 14.93 ms | 669.8 K rows/s | Incremental 5 features/tick |
+
+- **Hardware**: AMD Ryzen 9 9950X3D (16C / 32T) / 128 GiB RAM / Samsung SSD 9100 PRO 2TB NVMe
+- **OS & Runtime**: Linux 6.12 (`x86_64`) / Python 3.12.16
+- **Dataset**: 50,000 rows × 50 series × 3 cols (raw Arrow `1.14 MiB`, Python peak RAM `2.29 MiB`)
+- **Reproduce**: `pytest tests/test_perf_smoke.py -s`
+
+## Core Principles
 
 1. **Columnar Shredding on Write**
    Incoming records are shredded by fixed schema at write time into pre-allocated, 64-byte-aligned `mmap` or anonymous shared-memory columnar pages. Appends perform sequential memory copies and advance atomic row watermarks—no table locks, no rewriting historical data.
@@ -23,31 +42,6 @@ Analytics and high-frequency time-series workloads face a fundamental storage tr
    - **In-process**: one writer and multiple readers share the same columnar memory pages—no queue serialization or per-consumer copies, keeping latency and peak RAM low.
    - **Cross-process**: ingestion, live feature compute, and ad-hoc query processes map the same hot files via the OS page cache, eliminating socket/broker re-serialization while isolating process failure domains.
    - **Write-lock safety**: OS-level exclusive file locks (automatically released on exit or crash) and in-process mutexes enforce single-writer safety without ever blocking wait-free readers.
-
-## Performance Benchmarks
-
-- **Hardware**: AMD Ryzen 9 9950X3D (16C / 32T) / 128 GiB RAM / Samsung SSD 9100 PRO 2TB NVMe
-- **OS & Runtime**: Linux 6.12 (`x86_64`) / Python 3.12.16
-- **Dataset**: 50,000 rows × 50 series × 3 cols (raw Arrow `1.14 MiB`, Python peak RAM `2.29 MiB`)
-- **Reproduce**: `pytest tests/test_perf_smoke.py -s`
-
-| Scenario | Rows | Latency | Throughput | Notes |
-| :--- | ---: | ---: | ---: | :--- |
-| In-Memory Batch Append | 50,000 | 4.70 ms | 10.64 M rows/s | Anonymous shared memory |
-| In-Memory Streaming Append (200 × 100 rows) | 20,000 | 2.47 ms | 8.09 M rows/s | Small-batch per-call overhead |
-| In-Memory Zero-Copy Full Read | 50,000 | 0.47 ms | 105.96 M rows/s | Arrow Table |
-| In-Memory Series + Time Window | 101 | 0.02 ms | 5.70 M rows/s | 10% window pushdown |
-| On-Disk Hot Batch Append | 50,000 | 4.89 ms | 10.23 M rows/s | No `fsync` |
-| On-Disk Durable Checkpoint | 50,000 | 11.54 ms | 4.33 M rows/s | `checkpoint()` + `fsync` |
-| On-Disk Seal + Truncate | 50,000 | 7.33 ms | 6.83 M rows/s | `seal()` (`1.83 MiB`) |
-| On-Disk Zero-Copy Full Read | 50,000 | 0.92 ms | 54.55 M rows/s | Arrow Table |
-| Hybrid Cold + Hot Full Read | 55,000 | 2.11 ms | 26.05 M rows/s | Same partition merged |
-| Export Parquet (Zstd) | 55,000 | 11.36 ms | 4.84 M rows/s | `36.4 KiB` (**35.4×** vs raw Arrow) |
-| Export Vortex (Zstd) | 55,000 | 17.19 ms | 3.20 M rows/s | `114.7 KiB` (**11.2×** vs raw Arrow) |
-| Export Feather | 55,000 | 3.02 ms | 18.22 M rows/s | `1.30 MiB` |
-| [ringstate](https://jitrs.github.io/ringstate-docs/) Batch Compute (5 features, In-Memory) | 50,000 | 10.55 ms | 4.74 M rows/s | `ma5/ma20/sd20/z20/cs_z` |
-| [ringstate](https://jitrs.github.io/ringstate-docs/) Batch Compute (5 features, On-Disk) | 50,000 | 8.55 ms | 5.85 M rows/s | `ma5/ma20/sd20/z20/cs_z` |
-| [ringstate](https://jitrs.github.io/ringstate-docs/) Streaming `step` (200 ticks) | 10,000 | 14.93 ms | 669.8 K rows/s | Incremental 5 features/tick |
 
 ## Four Storage & Tiering Modes
 
