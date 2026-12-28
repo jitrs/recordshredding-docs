@@ -1,6 +1,6 @@
 # recordshredding
 
-[English](README.md) | **简体中文**
+[English](https://github.com/jitrs/recordshredding-docs/blob/main/README.md) | **简体中文**
 
 ## 为什么做 recordshredding
 
@@ -28,7 +28,7 @@
 - **硬件**：AMD Ryzen 9 9950X3D (16C / 32T) / 128 GiB RAM / Samsung SSD 9100 PRO 2TB NVMe
 - **系统**：Linux 6.12 (`x86_64`) / Python 3.12.16
 - **数据集**：50,000 行 × 50 标的 × 3 列（原始 Arrow `1.14 MiB`，Python 峰值内存 `2.29 MiB`）
-- **复现命令**：`pytest tests/test_perf_smoke.py -s`（[测试源码](tests/test_perf_smoke.py)）
+- **复现命令**：`pytest tests/test_perf_smoke.py -s`（[测试源码](https://github.com/jitrs/recordshredding-docs/blob/main/tests/test_perf_smoke.py)）
 
 ## 安装与 30 秒上手
 
@@ -113,15 +113,15 @@ with rshd.open("./data/ticks", schema=schema) as store:
 
 | 示例 | 涵盖场景 |
 | :--- | :--- |
-| [01_intraday_memory_cache.py](examples/01_intraday_memory_cache.py) | 盘中纯内存实时缓存（零热盘 I/O）+ 收盘统一导出 Parquet / Vortex / Feather |
-| [02_market_data_service.py](examples/02_market_data_service.py) | 常驻行情服务 + 四阶段持久化（`flush`/`checkpoint`/`seal`）+ 换日归档昨日不中断今日热写 |
-| [03_ringstate_unified_engine.py](examples/03_ringstate_unified_engine.py) | [ringstate](https://jitrs.github.io/ringstate-docs/) 存算一体 + 流批一体（在线 `StreamEngine` 写内存特征库 + 盘后 `BatchEngine` 同源回放） |
-| [04_arrow_ecosystem_reader.py](examples/04_arrow_ecosystem_reader.py) | 常驻分析读服务零拷贝对接 [ringstate](https://jitrs.github.io/ringstate-docs/) Batch / Polars / DuckDB / PyArrow / Pandas |
-| [05_dual_table_service.py](examples/05_dual_table_service.py) | **双表分离**：常驻持有原始表与特征表 + PyArrow 实时 `join` 关联读取 |
-| [06_wide_table_service.py](examples/06_wide_table_service.py) | **双表合一**：逐 tick 经 [ringstate](https://jitrs.github.io/ringstate-docs/) 计算后合成单宽表写入 + 按列裁剪读取 |
-| [07_multithread_in_memory_swmr.py](examples/07_multithread_in_memory_swmr.py) | **同进程多线程一写多读（零写盘）**：1 个写线程经 [ringstate](https://jitrs.github.io/ringstate-docs/) `LiveEngine` 写纯内存 `Store`，3 个读线程并发零拷贝读取实时指标 |
-| [08_live_multitimeframe_e2e.py](examples/08_live_multitimeframe_e2e.py) | **多线程 + 多周期 + 写盘 E2E**：1 写线程（单条 tick → [ringstate](https://jitrs.github.io/ringstate-docs/) `LiveEngine.put` → 每秒 `commit_at`/`flush` → `15s`/`1m`/`5m`/`15m`/`1h` 8 表落盘）+ 3 读线程并发零拷贝查热表 |
-| [09_multiprocess_swmr_and_write_lock.py](examples/09_multiprocess_swmr_and_write_lock.py) | **多进程一写多读 + 写锁互斥**：1 写进程 + 2 读进程无锁并发读同一目录，第 2 个冲突写进程立刻被 `.writer.lock` 拦截，主写退出后自动释放锁无缝接管 |
+| [01_intraday_memory_cache.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/01_intraday_memory_cache.py) | 盘中纯内存实时缓存（零热盘 I/O）+ 收盘统一导出 Parquet / Vortex / Feather |
+| [02_market_data_service.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/02_market_data_service.py) | 常驻行情服务 + 四阶段持久化（`flush`/`checkpoint`/`seal`）+ 换日归档昨日不中断今日热写 |
+| [03_ringstate_unified_engine.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/03_ringstate_unified_engine.py) | [ringstate](https://jitrs.github.io/ringstate-docs/) 存算一体 + 流批一体（在线 `StreamEngine` 写内存特征库 + 盘后 `BatchEngine` 同源回放） |
+| [04_arrow_ecosystem_reader.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/04_arrow_ecosystem_reader.py) | 常驻分析读服务零拷贝对接 [ringstate](https://jitrs.github.io/ringstate-docs/) Batch / Polars / DuckDB / PyArrow / Pandas |
+| [05_dual_table_service.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/05_dual_table_service.py) | **双表分离**：常驻持有原始表与特征表 + PyArrow 实时 `join` 关联读取 |
+| [06_wide_table_service.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/06_wide_table_service.py) | **双表合一**：逐 tick 经 [ringstate](https://jitrs.github.io/ringstate-docs/) 计算后合成单宽表写入 + 按列裁剪读取 |
+| [07_multithread_in_memory_swmr.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/07_multithread_in_memory_swmr.py) | **同进程多线程一写多读（零写盘）**：1 个写线程经 [ringstate](https://jitrs.github.io/ringstate-docs/) `LiveEngine` 写纯内存 `Store`，3 个读线程并发零拷贝读取实时指标 |
+| [08_live_multitimeframe_e2e.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/08_live_multitimeframe_e2e.py) | **多线程 + 多周期 + 写盘 E2E**：1 写线程（单条 tick → [ringstate](https://jitrs.github.io/ringstate-docs/) `LiveEngine.put` → 每秒 `commit_at`/`flush` → `15s`/`1m`/`5m`/`15m`/`1h` 8 表落盘）+ 3 读线程并发零拷贝查热表 |
+| [09_multiprocess_swmr_and_write_lock.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/09_multiprocess_swmr_and_write_lock.py) | **多进程一写多读 + 写锁互斥**：1 写进程 + 2 读进程无锁并发读同一目录，第 2 个冲突写进程立刻被 `.writer.lock` 拦截，主写退出后自动释放锁无缝接管 |
 
 ## 常见问题
 
@@ -134,6 +134,6 @@ with rshd.open("./data/ticks", schema=schema) as store:
 
 ## 许可与第三方声明
 
-本项目采用 [Apache License 2.0](LICENSE) 协议授权。
+本项目采用 [Apache License 2.0](https://github.com/jitrs/recordshredding-docs/blob/main/LICENSE) 协议授权。
 
-本包分发的二进制组件所包含的第三方开源许可声明详见 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)。
+本包分发的二进制组件所包含的第三方开源许可声明详见 [THIRD_PARTY_NOTICES](https://github.com/jitrs/recordshredding-docs/blob/main/THIRD_PARTY_NOTICES)。

@@ -1,6 +1,6 @@
 # recordshredding
 
-**English** | [简体中文](README_CN.md)
+**English** | [简体中文](https://github.com/jitrs/recordshredding-docs/blob/main/README_CN.md)
 
 ## Why recordshredding
 
@@ -28,7 +28,7 @@ Analytics and high-frequency time-series workloads face a fundamental storage tr
 - **Hardware**: AMD Ryzen 9 9950X3D (16C / 32T) / 128 GiB RAM / Samsung SSD 9100 PRO 2TB NVMe
 - **OS & Runtime**: Linux 6.12 (`x86_64`) / Python 3.12.16
 - **Dataset**: 50,000 rows × 50 series × 3 cols (raw Arrow `1.14 MiB`, Python peak RAM `2.29 MiB`)
-- **Reproduce**: `pytest tests/test_perf_smoke.py -s` ([source](tests/test_perf_smoke.py))
+- **Reproduce**: `pytest tests/test_perf_smoke.py -s` ([source](https://github.com/jitrs/recordshredding-docs/blob/main/tests/test_perf_smoke.py))
 
 ## Installation & 30-Second Quick Start
 
@@ -113,15 +113,15 @@ All scripts below are standalone, runnable long-lived service examples (open `St
 
 | Example | Scenario |
 | :--- | :--- |
-| [01_intraday_memory_cache.py](examples/01_intraday_memory_cache.py) | Intraday pure in-memory cache (zero hot disk I/O) + end-of-day export to Parquet / Vortex / Feather |
-| [02_market_data_service.py](examples/02_market_data_service.py) | Long-lived market data service + 4-stage durability + zero-downtime day rollover |
-| [03_ringstate_unified_engine.py](examples/03_ringstate_unified_engine.py) | [ringstate](https://jitrs.github.io/ringstate-docs/) unified storage/compute & stream/batch (`StreamEngine` live + `BatchEngine` replay) |
-| [04_arrow_ecosystem_reader.py](examples/04_arrow_ecosystem_reader.py) | Long-lived analytics reader with zero-copy [ringstate](https://jitrs.github.io/ringstate-docs/) Batch / Polars / DuckDB / PyArrow / Pandas |
-| [05_dual_table_service.py](examples/05_dual_table_service.py) | **Dual-table separation**: raw + feature stores open together with live PyArrow `join` |
-| [06_wide_table_service.py](examples/06_wide_table_service.py) | **Combined wide table**: per-tick [ringstate](https://jitrs.github.io/ringstate-docs/) compute merged into one wide store with column projection |
-| [07_multithread_in_memory_swmr.py](examples/07_multithread_in_memory_swmr.py) | **In-process multi-thread SWMR (zero disk I/O)**: 1 writer thread computes live [ringstate](https://jitrs.github.io/ringstate-docs/) indicators into `in_memory()` while 3 reader threads query concurrently |
-| [08_live_multitimeframe_e2e.py](examples/08_live_multitimeframe_e2e.py) | **Multi-thread + multi-timeframe + disk E2E**: 1 writer thread ([ringstate](https://jitrs.github.io/ringstate-docs/) `LiveEngine.put` → 1s `commit_at`/`flush` → 8 disk tables for `15s`/`1m`/`5m`/`15m`/`1h`) + 3 concurrent reader threads |
-| [09_multiprocess_swmr_and_write_lock.py](examples/09_multiprocess_swmr_and_write_lock.py) | **Multi-process SWMR + write-lock exclusion**: 1 writer + 2 concurrent readers on the same dataset while a contending 2nd writer is immediately rejected by `.writer.lock`, with clean takeover after exit |
+| [01_intraday_memory_cache.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/01_intraday_memory_cache.py) | Intraday pure in-memory cache (zero hot disk I/O) + end-of-day export to Parquet / Vortex / Feather |
+| [02_market_data_service.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/02_market_data_service.py) | Long-lived market data service + 4-stage durability + zero-downtime day rollover |
+| [03_ringstate_unified_engine.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/03_ringstate_unified_engine.py) | [ringstate](https://jitrs.github.io/ringstate-docs/) unified storage/compute & stream/batch (`StreamEngine` live + `BatchEngine` replay) |
+| [04_arrow_ecosystem_reader.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/04_arrow_ecosystem_reader.py) | Long-lived analytics reader with zero-copy [ringstate](https://jitrs.github.io/ringstate-docs/) Batch / Polars / DuckDB / PyArrow / Pandas |
+| [05_dual_table_service.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/05_dual_table_service.py) | **Dual-table separation**: raw + feature stores open together with live PyArrow `join` |
+| [06_wide_table_service.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/06_wide_table_service.py) | **Combined wide table**: per-tick [ringstate](https://jitrs.github.io/ringstate-docs/) compute merged into one wide store with column projection |
+| [07_multithread_in_memory_swmr.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/07_multithread_in_memory_swmr.py) | **In-process multi-thread SWMR (zero disk I/O)**: 1 writer thread computes live [ringstate](https://jitrs.github.io/ringstate-docs/) indicators into `in_memory()` while 3 reader threads query concurrently |
+| [08_live_multitimeframe_e2e.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/08_live_multitimeframe_e2e.py) | **Multi-thread + multi-timeframe + disk E2E**: 1 writer thread ([ringstate](https://jitrs.github.io/ringstate-docs/) `LiveEngine.put` → 1s `commit_at`/`flush` → 8 disk tables for `15s`/`1m`/`5m`/`15m`/`1h`) + 3 concurrent reader threads |
+| [09_multiprocess_swmr_and_write_lock.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/09_multiprocess_swmr_and_write_lock.py) | **Multi-process SWMR + write-lock exclusion**: 1 writer + 2 concurrent readers on the same dataset while a contending 2nd writer is immediately rejected by `.writer.lock`, with clean takeover after exit |
 
 ## FAQ
 
@@ -134,6 +134,6 @@ All scripts below are standalone, runnable long-lived service examples (open `St
 
 ## License & Third-Party Notices
 
-Licensed under the [Apache License 2.0](LICENSE).
+Licensed under the [Apache License 2.0](https://github.com/jitrs/recordshredding-docs/blob/main/LICENSE).
 
-Third-party open-source license notices for the distributed native binaries are listed in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
+Third-party open-source license notices for the distributed native binaries are listed in [THIRD_PARTY_NOTICES](https://github.com/jitrs/recordshredding-docs/blob/main/THIRD_PARTY_NOTICES).
