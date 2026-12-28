@@ -7,7 +7,7 @@ native_lib = "recordshredding_ffi.dll" if sys.platform == "win32" else "librecor
 
 setup(
     name="recordshredding",
-    version="0.1.0",
+    version="0.1.1",
     python_requires=">=3.11",
     packages=["recordshredding", "_recordshredding_native"],
     package_data={
