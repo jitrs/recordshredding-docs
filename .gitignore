@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+_recordshredding_native/*.so
+_recordshredding_native/*.dll
+_recordshredding_native/*.dylib
+_recordshredding_native/SHA256SUMS

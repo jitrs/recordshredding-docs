@@ -1,0 +1,80 @@
+THIRD-PARTY SOFTWARE NOTICES AND INFORMATION
+
+This package incorporates or depends on the following direct third-party
+open-source components (excluding test/development dependencies).
+
+========================================================================
+1. Apache Arrow & Apache Parquet (Rust & Python)
+========================================================================
+Components:
+  - arrow-array 60.3.0
+  - arrow-buffer 60.3.0
+  - arrow-ipc 60.3.0
+  - arrow-schema 60.3.0
+  - arrow-select 60.3.0
+  - parquet 60.3.0
+  - pyarrow (>=21.0, runtime dependency)
+License: Apache-2.0
+Repository: https://github.com/apache/arrow-rs / https://github.com/apache/arrow
+
+Upstream NOTICE:
+  Apache Arrow
+  Copyright 2016-2026 The Apache Software Foundation
+
+  This product includes software developed at
+  The Apache Software Foundation (http://www.apache.org/).
+
+  This product includes software from the compact-thrift project (Apache 2.0)
+   * Copyright Jörn Horstmann
+   * https://github.com/jhorstmann/compact-thrift
+
+========================================================================
+2. Vortex
+========================================================================
+Components:
+  - vortex-array 0.99.0
+  - vortex-arrow 0.99.0
+  - vortex-file 0.99.0
+  - vortex-io 0.99.0
+  - vortex-layout 0.99.0
+  - vortex-session 0.99.0
+License: Apache-2.0
+Repository: https://github.com/vortex-data/vortex
+
+========================================================================
+3. BoltFFI
+========================================================================
+Component: boltffi 0.32.1
+License: MIT
+Repository: https://github.com/boltffi/boltffi
+
+========================================================================
+4. Tokio & Futures
+========================================================================
+Components:
+  - tokio 1.55.0 (MIT) — https://github.com/tokio-rs/tokio
+  - futures 0.3.34 (MIT OR Apache-2.0) — https://github.com/rust-lang/futures-rs
+
+========================================================================
+5. Serde
+========================================================================
+Components:
+  - serde 1.0.229 (MIT OR Apache-2.0) — https://github.com/serde-rs/serde
+  - serde_json 1.0.154 (MIT OR Apache-2.0) — https://github.com/serde-rs/json
+
+========================================================================
+6. Platform & Hashing Primitives
+========================================================================
+Components:
+  - libc 0.2.191 (MIT OR Apache-2.0) — https://github.com/rust-lang/libc
+  - windows-sys 0.61.2 (MIT OR Apache-2.0) — https://github.com/microsoft/windows-rs
+  - xxhash-rust 0.8.19 (BSL-1.0) — https://github.com/DoumanAsh/xxhash-rust
+
+========================================================================
+7. Error Handling & Derive Macros (compile-time)
+========================================================================
+Components:
+  - thiserror 2.0.21 (MIT OR Apache-2.0) — https://github.com/dtolnay/thiserror
+  - proc-macro2 1.0.107 (MIT OR Apache-2.0) — https://github.com/dtolnay/proc-macro2
+  - quote 1.0.47 (MIT OR Apache-2.0) — https://github.com/dtolnay/quote
+  - syn 2.0.119 (MIT OR Apache-2.0) — https://github.com/dtolnay/syn
