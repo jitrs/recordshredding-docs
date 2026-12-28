@@ -5,7 +5,9 @@
 
 from __future__ import annotations
 
+import logging
 import math
+import sys
 import threading
 import time
 from dataclasses import dataclass, field
@@ -23,6 +25,8 @@ from recordshredding import (
 
 SYMBOLS = ("BTC-USD", "ETH-USD", "SOL-USD", "NVDA")
 BASE_PRICES = {"BTC-USD": 90_000.0, "ETH-USD": 3_200.0, "SOL-USD": 180.0, "NVDA": 140.0}
+
+logger = logging.getLogger("swmr_hub")
 
 # 写线程用 LiveEngine 实时产出 4 个指标
 LIVE_SCRIPT = """
@@ -90,12 +94,7 @@ class InMemorySignalHub:
         self.audit_engine = rs.BatchEngine.compile(AUDIT_SCRIPT)
         self.first_batch_ready = threading.Event()
         self.writer_done = threading.Event()
-        self._print_lock = threading.Lock()
         self.writer_rows = 0
-
-    def _log(self, tag: str, msg: str) -> None:
-        with self._print_lock:
-            print(f"[{tag}] {msg}", flush=True)
 
     def _writer_loop(self, total_ticks: int, stats: ThreadStats) -> None:
         """单写线程：逐 tick 喂入 LiveEngine，commit_at 产出实时指标并追加到共享内存 Store。"""
@@ -136,9 +135,12 @@ class InMemorySignalHub:
                     stats.events += 1
                     self.first_batch_ready.set()
                     if step in (0, 25, 50, total_ticks - 1):
-                        self._log(
-                            "writer",
-                            f"tick={step + 1}/{total_ticks} 已写入总行数={self.writer_rows} (最新 ts_ms={ts_ms})",
+                        logger.info(
+                            "tick=%d/%d 已写入总行数=%d (最新 ts_ms=%d)",
+                            step + 1,
+                            total_ticks,
+                            self.writer_rows,
+                            ts_ms,
                         )
 
                 # 模拟实时行情到达节奏，让多个读线程并发观测到持续增长的水位
@@ -181,10 +183,16 @@ class InMemorySignalHub:
                         m5_s = f"{m5:.2f}" if m5 is not None else "NaN"
                         m20_s = f"{m20:.2f}" if m20 is not None else "NaN"
                         vw_s = f"{vw:.2f}" if vw is not None else "NaN"
-                        self._log(
-                            "reader-trend",
-                            f"read#{stats.reads} +{tbl.num_rows}行(累计 {stats.rows_seen}) | "
-                            f"{symbol} price={p:.2f} ma5={m5_s} ma20={m20_s} vwap5={vw_s}",
+                        logger.info(
+                            "read#%d +%d行(累计 %d) | %s price=%.2f ma5=%s ma20=%s vwap5=%s",
+                            stats.reads,
+                            tbl.num_rows,
+                            stats.rows_seen,
+                            symbol,
+                            p,
+                            m5_s,
+                            m20_s,
+                            vw_s,
                         )
                 if done_now:
                     break
@@ -221,10 +229,12 @@ class InMemorySignalHub:
                         if abs(top_z) > 0.5:
                             stats.events += 1
                         if stats.reads in (1, 10, 20) or done_now:
-                            self._log(
-                                "reader-cs",
-                                f"read#{stats.reads} 当前表={tbl.num_rows}行 | "
-                                f"最新截面最大 |cs_z|: {top_sym} ({top_z:+.3f})",
+                            logger.info(
+                                "read#%d 当前表=%d行 | 最新截面最大 |cs_z|: %s (%+.3f)",
+                                stats.reads,
+                                tbl.num_rows,
+                                top_sym,
+                                top_z,
                             )
                 if done_now:
                     break
@@ -251,10 +261,12 @@ class InMemorySignalHub:
                         last_vol = audit_out.column("vol10")[-1].as_py()
                         sp_s = f"{last_spread:+.5f}" if last_spread is not None else "NaN"
                         vl_s = f"{last_vol:.3f}" if last_vol is not None else "NaN"
-                        self._log(
-                            "reader-audit",
-                            f"Batch复核#{stats.events} 扫描={audit_out.num_rows}行 | "
-                            f"末行 spread={sp_s} vol10={vl_s}",
+                        logger.info(
+                            "Batch复核#%d 扫描=%d行 | 末行 spread=%s vol10=%s",
+                            stats.events,
+                            audit_out.num_rows,
+                            sp_s,
+                            vl_s,
                         )
                 if done_now:
                     break
@@ -298,11 +310,18 @@ class InMemorySignalHub:
         assert cs_stats.rows_seen == expected_rows
         assert audit_stats.rows_seen == expected_rows
 
-        print(
-            f"[SWMR In-Memory] 零写盘完成: writer={self.writer_rows} 行 ({writer_stats.events} ticks) | "
-            f"trend_reader={trend_stats.reads} 次读/{trend_stats.rows_seen} 增量行/信号={trend_stats.events} | "
-            f"cs_reader={cs_stats.reads} 次读/截面事件={cs_stats.events} | "
-            f"audit_reader={audit_stats.reads} 次全量复核/末次行数={audit_stats.rows_seen}"
+        logger.info(
+            "零写盘完成: writer=%d 行 (%d ticks) | trend_reader=%d 次读/%d 增量行/信号=%d | "
+            "cs_reader=%d 次读/截面事件=%d | audit_reader=%d 次全量复核/末次行数=%d",
+            self.writer_rows,
+            writer_stats.events,
+            trend_stats.reads,
+            trend_stats.rows_seen,
+            trend_stats.events,
+            cs_stats.reads,
+            cs_stats.events,
+            audit_stats.reads,
+            audit_stats.rows_seen,
         )
 
     def close(self) -> None:
@@ -310,6 +329,12 @@ class InMemorySignalHub:
 
 
 def main() -> None:
+    logging.basicConfig(
+        level=logging.INFO,
+        stream=sys.stdout,
+        format="%(asctime)s [%(threadName)s] %(message)s",
+        datefmt="%H:%M:%S",
+    )
     hub = InMemorySignalHub()
     try:
         hub.run(total_ticks=80)
