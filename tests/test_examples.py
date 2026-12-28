@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import subprocess
 import sys
@@ -16,7 +17,12 @@ EXAMPLE_SCRIPTS = sorted(EXAMPLES_DIR.glob("*.py"))
 
 @pytest.mark.parametrize("script", EXAMPLE_SCRIPTS, ids=lambda p: p.name)
 def test_example_script_runs_cleanly(script: Path, tmp_path: Path) -> None:
-    env = {**os.environ, "PYTHONPATH": str(PKG_ROOT)}
+    spec = importlib.util.find_spec("recordshredding")
+    env = dict(os.environ)
+    if spec is None or (
+        spec.origin is not None and Path(spec.origin).resolve().is_relative_to(PKG_ROOT.resolve())
+    ):
+        env["PYTHONPATH"] = str(PKG_ROOT)
     res = subprocess.run(
         [sys.executable, str(script)],
         cwd=tmp_path,

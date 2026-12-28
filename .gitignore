@@ -4,8 +4,9 @@ __pycache__/
 .ruff_cache/
 build/
 dist/
+wheelhouse/
 *.egg-info/
-_recordshredding_native/*.so
-_recordshredding_native/*.dll
-_recordshredding_native/*.dylib
+*.whl
+_recordshredding_native/_native*.so
+_recordshredding_native/_native*.pyd
 _recordshredding_native/SHA256SUMS
