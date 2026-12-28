@@ -17,7 +17,7 @@ Analytics and high-frequency time-series workloads face a fundamental storage tr
    Incoming records are shredded by fixed schema at write time into pre-allocated, 64-byte-aligned `mmap` or anonymous shared-memory columnar pages. Appends perform sequential memory copies and advance atomic row watermarks—no table locks, no rewriting historical data.
 2. **Zero-Copy Columnar Reads (Apache Arrow)**
    Hot data sits in memory in Arrow-aligned contiguous column buffers, and cold archives stream columnar batches natively. Readers merge hot and cold tiers transparently over a single Arrow C Stream with zero deserialization or value-buffer copies on hot pages.
-   - **Unified storage + compute and stream + batch with `ringstate`**: `recordshredding` handles low-latency hot/cold storage while `ringstate` runs live incremental and historical batch calculations directly on the columnar stream.
+   - **Unified storage + compute and stream + batch with [ringstate](https://jitrs.github.io/ringstate-docs/)**: `recordshredding` handles low-latency hot/cold storage while [ringstate](https://jitrs.github.io/ringstate-docs/) runs live incremental and historical batch calculations directly on the columnar stream.
    - **Open Arrow ecosystem**: zero-copy interop with **PyArrow, Polars, DuckDB, and Pandas**.
 3. **Single-Writer Multi-Reader (SWMR) & In-Process / Cross-Process Sharing**
    - **In-process**: one writer and multiple readers share the same columnar memory pages—no queue serialization or per-consumer copies, keeping latency and peak RAM low.
@@ -41,7 +41,7 @@ Requires Python `>= 3.11` and `pyarrow >= 21.0`.
 pip install recordshredding
 ```
 
-25 lines showing **live append → immediate zero-copy multi-indicator `ringstate` compute before sealing → one-line cold Parquet promotion**:
+25 lines showing **live append → immediate zero-copy multi-indicator [ringstate](https://jitrs.github.io/ringstate-docs/) compute before sealing → one-line cold Parquet promotion**:
 
 ```python
 import recordshredding as rshd

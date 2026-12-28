@@ -17,7 +17,7 @@
    写入时直接按固定 Schema 拆列，顺序写入 64 字节对齐的 `mmap` 或匿名共享内存列式页；只需顺序拷贝并推进原子行水位，无需锁表或重写历史数据。
 2. **读取即列式、零拷贝直算（Zero-Copy Arrow）**
    热数据在内存中即 Arrow 对齐的连续列缓冲，读端通过同一条 Arrow C Stream 透明合并热冷两层，热页零反序列化、零拷贝。
-   - **搭配 `ringstate`，实现「存算一体 + 流批一体」**：`recordshredding` 负责热冷统一存储，`ringstate` 直接在列式流上完成实时增量与历史批量计算。
+   - **搭配 [ringstate](https://jitrs.github.io/ringstate-docs/)，实现「存算一体 + 流批一体」**：`recordshredding` 负责热冷统一存储，[ringstate](https://jitrs.github.io/ringstate-docs/) 直接在列式流上完成实时增量与历史批量计算。
    - **开放对接 Arrow 生态**：同时零拷贝直连 **PyArrow、Polars、DuckDB、Pandas** 等引擎。
 3. **单写多读（SWMR）与进程内/跨进程共享**
    - **进程内**：单写多读共享同一块列式内存，免队列序列化与多份副本，低延迟、低内存占用。
@@ -41,7 +41,7 @@
 pip install recordshredding
 ```
 
-25 行体验 **实时写入 → 未封口热数据零拷贝直算多指标 `ringstate` 公式 → 一键转冷归档**：
+25 行体验 **实时写入 → 未封口热数据零拷贝直算多指标 [ringstate](https://jitrs.github.io/ringstate-docs/) 公式 → 一键转冷归档**：
 
 ```python
 import recordshredding as rshd
