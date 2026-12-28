@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import sys
 from pathlib import Path
 
 import pyarrow as pa
@@ -99,6 +101,13 @@ class UnifiedFeatureEngine:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        stream=sys.stdout,
+        format="%(asctime)s [%(levelname)s] %(message)s",
+        datefmt="%H:%M:%S",
+    )
+    logger = logging.getLogger("unified_engine")
     engine = UnifiedFeatureEngine(Path("./data/unified"))
     try:
         symbols = ["S1", "S2", "S3"]
@@ -113,6 +122,6 @@ if __name__ == "__main__":
             engine.on_tick(tick, "20261228")
         stream_tbl = engine.live_feat.read()
         batch_tbl = engine.replay_batch("20261228")
-        print("stream rows:", stream_tbl.num_rows, "batch rows:", batch_tbl.num_rows)
+        logger.info("stream rows=%d batch rows=%d", stream_tbl.num_rows, batch_tbl.num_rows)
     finally:
         engine.close()

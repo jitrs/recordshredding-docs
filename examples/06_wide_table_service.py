@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import sys
 from pathlib import Path
 
 import pyarrow as pa
@@ -72,6 +74,13 @@ class WideTableService:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        stream=sys.stdout,
+        format="%(asctime)s [%(levelname)s] %(message)s",
+        datefmt="%H:%M:%S",
+    )
+    logger = logging.getLogger("wide_table")
     svc = WideTableService(Path("./data/wide"))
     try:
         symbols = ["S1", "S2", "S3"]
@@ -84,6 +93,10 @@ if __name__ == "__main__":
                 }
             )
             svc.on_tick(tick, "20261228")
-        print("raw_only:", svc.read_raw_only().column_names, "feat_only:", svc.read_features_only().column_names)
+        logger.info(
+            "raw_only=%s feat_only=%s",
+            svc.read_raw_only().column_names,
+            svc.read_features_only().column_names,
+        )
     finally:
         svc.close()

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import sys
 from pathlib import Path
 
 import pyarrow as pa
@@ -65,6 +67,13 @@ class MarketDataService:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        stream=sys.stdout,
+        format="%(asctime)s [%(levelname)s] %(message)s",
+        datefmt="%H:%M:%S",
+    )
+    logger = logging.getLogger("market_data")
     svc = MarketDataService(Path("./data"), checkpoint_every=2)
     try:
         svc.on_tick_batch({"ts_ns": [10, 10], "symbol": ["S1", "S2"], "price": [100.1, 200.2]}, "20261227")
@@ -72,6 +81,6 @@ if __name__ == "__main__":
         # 换日：今日数据先流入，再归档昨日
         svc.on_tick_batch({"ts_ns": [30, 30], "symbol": ["S1", "S2"], "price": [101.0, 201.5]}, "20261228")
         svc.on_day_rollover("20261227", Path("./data/exports"))
-        print("cross-day rows:", svc.query_days(["20261227", "20261228"]).num_rows)
+        logger.info("cross-day rows=%d", svc.query_days(["20261227", "20261228"]).num_rows)
     finally:
         svc.close()

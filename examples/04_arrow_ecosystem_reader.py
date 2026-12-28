@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import sys
 from pathlib import Path
 
 import duckdb
@@ -61,7 +63,14 @@ class AnalyticsReader:
 
         # 5) Pandas：经 Arrow 转为 DataFrame
         df_pd = self.store.read().to_pandas()
-        print(len(feat_batch["ma5"]), len(df_pl), agg.num_rows, total, len(df_pd))
+        logging.getLogger("analytics_reader").info(
+            "ringstate=%d polars=%d duckdb=%d pyarrow_window=%d pandas=%d",
+            len(feat_batch["ma5"]),
+            len(df_pl),
+            agg.num_rows,
+            total,
+            len(df_pd),
+        )
 
     def close(self) -> None:
         self.con.close()
@@ -69,6 +78,12 @@ class AnalyticsReader:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        stream=sys.stdout,
+        format="%(asctime)s [%(levelname)s] %(message)s",
+        datefmt="%H:%M:%S",
+    )
     store_path = Path("./data/analytics")
     with rshd.open(store_path, schema=SCHEMA) as writer:
         for t in (10, 20, 30):

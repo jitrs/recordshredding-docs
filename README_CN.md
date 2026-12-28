@@ -126,7 +126,7 @@ with rshd.open("./data/ticks", schema=schema) as store:
 | [05_dual_table_service.py](examples/05_dual_table_service.py) | **双表分离**：常驻持有原始表与特征表 + PyArrow 实时 `join` 关联读取 |
 | [06_wide_table_service.py](examples/06_wide_table_service.py) | **双表合一**：逐 tick 经 [ringstate](https://jitrs.github.io/ringstate-docs/) 计算后合成单宽表写入 + 按列裁剪读取 |
 | [07_multithread_in_memory_swmr.py](examples/07_multithread_in_memory_swmr.py) | **同进程多线程一写多读（零写盘）**：1 个写线程经 [ringstate](https://jitrs.github.io/ringstate-docs/) `LiveEngine` 写纯内存 `Store`，3 个读线程并发零拷贝读取实时指标 |
-| [08_live_multitimeframe_e2e.py](examples/08_live_multitimeframe_e2e.py) | **多标的 E2E**：单条 tick → [ringstate](https://jitrs.github.io/ringstate-docs/) `LiveEngine.put` 实时指标 → 每秒对齐 `commit_at`/`flush` → `15s`/`1m`/`5m`/`15m`/`1h` 多周期实表与指标存盘 |
+| [08_live_multitimeframe_e2e.py](examples/08_live_multitimeframe_e2e.py) | **多线程 + 多周期 + 写盘 E2E**：1 写线程（单条 tick → `LiveEngine.put` → 每秒 `commit_at`/`flush` → `15s`/`1m`/`5m`/`15m`/`1h` 8 表落盘）+ 3 读线程并发零拷贝查热表 |
 
 ## 常见问题
 

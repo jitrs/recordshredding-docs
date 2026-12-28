@@ -1,9 +1,15 @@
-"""生产级多标的 E2E 示例（纯 recordshredding + ringstate）：
-单条 tick -> LiveEngine.put 实时指标 -> 每秒对齐 commit_at / flush -> ringstate 原生 resample 视图 (15s/1m/5m/15m/1h) -> 多表+指标存盘。
+"""生产级多线程 + 多周期 + 写盘 E2E 示例（纯 recordshredding + ringstate）：
+1 个写线程：单条 tick -> LiveEngine.put 实时指标 -> 每秒对齐 commit_at / flush -> 原生 resample 视图 (15s/1m/5m/15m/1h) -> 8 张磁盘实表持续落盘；
+3 个读线程：并发从同一批磁盘热表零拷贝读取逐笔指标、秒级对齐截面指标和多周期 K 线指标。
 """
 
 from __future__ import annotations
 
+import logging
+import sys
+import threading
+import time
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pyarrow as pa
@@ -19,6 +25,7 @@ from recordshredding import (
 )
 
 MS_PER_SEC = 1_000
+logger = logging.getLogger("live_mtf")
 TIMEFRAMES: dict[str, int] = {
     "15s": 15 * MS_PER_SEC,
     "1m": 60 * MS_PER_SEC,
@@ -211,13 +218,20 @@ BAR_SCHEMA = SchemaDef(
 )
 
 
+@dataclass
+class ReaderStats:
+    reads: int = 0
+    rows_seen: int = 0
+    errors: list[BaseException] = field(default_factory=list)
+
+
 class MultiTimeframeLiveService:
-    """纯 recordshredding + ringstate 常驻多标的实时特征与多周期 K 线服务。"""
+    """纯 recordshredding + ringstate 常驻多线程多标的实时特征与多周期 K 线写盘服务。"""
 
     def __init__(self, data_dir: Path) -> None:
         self.live_eng = rs.LiveEngine.compile(MTF_SCRIPT)
 
-        # 启动时打开全部持久化实表句柄并长期复用
+        # 启动时打开全部 8 张持久化磁盘热表句柄并长期复用
         self.raw_ticks = rshd.open(data_dir / "raw_ticks", schema=RAW_TICK_SCHEMA, policy=OrderPolicy.NON_DECREASING)
         self.tick_live = rshd.open(data_dir / "tick_live", schema=TICK_LIVE_SCHEMA, policy=OrderPolicy.NON_DECREASING)
         self.aligned_1s = rshd.open(
@@ -233,6 +247,12 @@ class MultiTimeframeLiveService:
         self._known_entities: set[str] = set()
         self._has_uncommitted = False
         self._last_aligned_by_tf: dict[str, tuple[int, pa.Table]] = {}
+
+        # 线程同步事件：写线程首次落表后唤醒对应读线程，结束时通知收尾
+        self.tick_ready = threading.Event()
+        self.aligned_ready = threading.Event()
+        self.bars_ready = threading.Event()
+        self.writer_done = threading.Event()
 
     def on_tick(self, ts_ms: int, symbol: str, price: float, volume: float, trade_date: str) -> dict[str, object]:
         """单条 tick 入口：写原始表 -> LiveEngine.put 取实时指标 -> 写 tick 实时指标表；跨秒提交对齐行指标并每秒 flush。"""
@@ -267,6 +287,7 @@ class MultiTimeframeLiveService:
             series=symbol,
             partition=trade_date,
         )
+        self.tick_ready.set()
         return preview
 
     def _commit_second_and_flush(self, sec_ms: int, next_sec_ms: int | None, trade_date: str) -> None:
@@ -293,6 +314,7 @@ class MultiTimeframeLiveService:
             }
         )
         self.aligned_1s.append(aligned_tbl, series_column="symbol", partition=trade_date)
+        self.aligned_ready.set()
 
         # 利用 ringstate 原生 resample 视图输出：在每个周期桶切换或收尾时，直接写入对应周期实表
         for tf, period_ms in TIMEFRAMES.items():
@@ -315,10 +337,13 @@ class MultiTimeframeLiveService:
             if prev is not None and prev[0] < bucket_ms:
                 self.bar_stores[tf].append(prev[1], series_column="symbol", partition=trade_date)
                 self.bar_stores[tf].flush()
+                if tf == "15s":
+                    self.bars_ready.set()
             self._last_aligned_by_tf[tf] = (bucket_ms, bar_tbl)
             if next_sec_ms is None:
                 self.bar_stores[tf].append(bar_tbl, series_column="symbol", partition=trade_date)
                 self.bar_stores[tf].flush()
+                self.bars_ready.set()
 
         # 每秒异步 flush 热页
         self.raw_ticks.flush()
@@ -335,6 +360,158 @@ class MultiTimeframeLiveService:
         for store in self.bar_stores.values():
             store.checkpoint()
 
+    def _writer_loop(self, symbols: list[str], trade_date: str, steps: int, stats: ReaderStats) -> None:
+        """单写线程：逐条喂入 tick，实时写盘 8 张表并在收尾执行 checkpoint 落盘确认。"""
+        base_ms = 1_766_900_000 * MS_PER_SEC
+        try:
+            for step in range(steps):
+                sec_ms = base_ms + step * 15 * MS_PER_SEC
+                for idx, sym in enumerate(symbols):
+                    price = 100.0 + idx * 25.0 + step * 0.15 + ((step + idx) % 5) * 0.2
+                    volume = 10.0 + ((step + idx) % 7) * 2.0
+                    self.on_tick(sec_ms + idx * 10, sym, price, volume, trade_date)
+                    stats.rows_seen += 1
+                if step in (0, steps // 2, steps - 1):
+                    logger.info("step=%d/%d 已写盘 tick=%d", step + 1, steps, stats.rows_seen)
+            self.finalize_day(trade_date)
+            logger.info("写盘与全表 checkpoint 完成 (共 %d ticks)", stats.rows_seen)
+        except BaseException as exc:  # noqa: BLE001
+            stats.errors.append(exc)
+        finally:
+            self.tick_ready.set()
+            self.aligned_ready.set()
+            self.bars_ready.set()
+            self.writer_done.set()
+
+    def _tick_reader_loop(self, symbol: str, stats: ReaderStats) -> None:
+        """读线程 1：从磁盘热表 tick_live 按 start 水位增量订阅逐笔实时指标。"""
+        last_ts = -1
+        try:
+            self.tick_ready.wait()
+            while True:
+                done_now = self.writer_done.is_set()
+                tbl = self.tick_live.read(
+                    series=symbol,
+                    columns=["ts_ms", "price", "tick_ma5", "tick_vwap"],
+                    start=last_ts + 1 if last_ts >= 0 else None,
+                )
+                stats.reads += 1
+                if tbl.num_rows > 0:
+                    stats.rows_seen += tbl.num_rows
+                    last_ts = int(tbl.column("ts_ms")[-1].as_py())
+                    if stats.reads in (1, 10) or done_now:
+                        px = tbl.column("price")[-1].as_py()
+                        ma5 = tbl.column("tick_ma5")[-1].as_py()
+                        vwap = tbl.column("tick_vwap")[-1].as_py()
+                        logger.info(
+                            "read#%d +%d行(累计 %d) | %s price=%.2f tick_ma5=%.2f tick_vwap=%.2f",
+                            stats.reads,
+                            tbl.num_rows,
+                            stats.rows_seen,
+                            symbol,
+                            px,
+                            ma5 if ma5 is not None else float("nan"),
+                            vwap if vwap is not None else float("nan"),
+                        )
+                if done_now:
+                    break
+                time.sleep(0.002)
+        except BaseException as exc:  # noqa: BLE001
+            stats.errors.append(exc)
+
+    def _aligned_reader_loop(self, stats: ReaderStats) -> None:
+        """读线程 2：并发读取秒级对齐磁盘热表 aligned_1s，观测多周期联合指标。"""
+        try:
+            self.aligned_ready.wait()
+            while True:
+                done_now = self.writer_done.is_set()
+                tbl = self.aligned_1s.read(
+                    columns=["ts_ms", "symbol", "tick_cs_z", "s15_ma3", "m1_ma3", "m5_ma3", "h1_ma3"],
+                )
+                stats.reads += 1
+                if tbl.num_rows > 0:
+                    stats.rows_seen = tbl.num_rows
+                    if stats.reads in (1, 8) or done_now:
+                        cs_z = tbl.column("tick_cs_z")[-1].as_py()
+                        m1 = tbl.column("m1_ma3")[-1].as_py()
+                        h1 = tbl.column("h1_ma3")[-1].as_py()
+                        logger.info(
+                            "read#%d aligned_1s=%d行 | 末行 cs_z=%+.3f m1_ma3=%s h1_ma3=%s",
+                            stats.reads,
+                            tbl.num_rows,
+                            cs_z if cs_z is not None else 0.0,
+                            f"{m1:.2f}" if m1 is not None else "NaN",
+                            f"{h1:.2f}" if h1 is not None else "NaN",
+                        )
+                if done_now:
+                    break
+                time.sleep(0.003)
+        except BaseException as exc:  # noqa: BLE001
+            stats.errors.append(exc)
+
+    def _bars_reader_loop(self, stats: ReaderStats) -> None:
+        """读线程 3：并发读取多周期磁盘 K 线表（15s/1m/5m/15m/1h），观测各周期实时闭合进度。"""
+        try:
+            self.bars_ready.wait()
+            while True:
+                done_now = self.writer_done.is_set()
+                counts: dict[str, int] = {}
+                for tf, store in self.bar_stores.items():
+                    try:
+                        counts[tf] = store.read(columns=["ts_ms", "close", "ma3", "rk"]).num_rows
+                    except rshd.RecordShreddingError:
+                        counts[tf] = 0
+                stats.reads += 1
+                stats.rows_seen = sum(counts.values())
+                if stats.reads in (1, 6) or done_now:
+                    logger.info("read#%d 各周期已落盘 K 线行数=%s", stats.reads, counts)
+                if done_now:
+                    break
+                time.sleep(0.004)
+        except BaseException as exc:  # noqa: BLE001
+            stats.errors.append(exc)
+
+    def run_multithreaded(self, symbols: list[str], trade_date: str, steps: int = 480) -> None:
+        writer_stats = ReaderStats()
+        tick_stats = ReaderStats()
+        aligned_stats = ReaderStats()
+        bars_stats = ReaderStats()
+
+        threads = [
+            threading.Thread(
+                target=self._writer_loop, args=(symbols, trade_date, steps, writer_stats), name="writer"
+            ),
+            threading.Thread(
+                target=self._tick_reader_loop, args=(symbols[0], tick_stats), name="reader-tick"
+            ),
+            threading.Thread(
+                target=self._aligned_reader_loop, args=(aligned_stats,), name="reader-1s"
+            ),
+            threading.Thread(
+                target=self._bars_reader_loop, args=(bars_stats,), name="reader-bars"
+            ),
+        ]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+        for s in (writer_stats, tick_stats, aligned_stats, bars_stats):
+            assert not s.errors, f"worker thread failed: {s.errors}"
+
+        bar_counts = {tf: store.read().num_rows for tf, store in self.bar_stores.items()}
+        assert tick_stats.rows_seen == steps
+        assert aligned_stats.rows_seen == steps * len(symbols)
+        assert bars_stats.rows_seen == sum(bar_counts.values())
+
+        logger.info(
+            "多线程多周期写盘完成 | raw_ticks=%d tick_live=%d aligned_1s=%d bars=%s",
+            self.raw_ticks.read().num_rows,
+            self.tick_live.read().num_rows,
+            self.aligned_1s.read().num_rows,
+            bar_counts,
+        )
+
     def close(self) -> None:
         for store in self.bar_stores.values():
             store.close()
@@ -344,27 +521,14 @@ class MultiTimeframeLiveService:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        stream=sys.stdout,
+        format="%(asctime)s [%(threadName)s] %(message)s",
+        datefmt="%H:%M:%S",
+    )
     svc = MultiTimeframeLiveService(Path("./data/live_mtf"))
     try:
-        symbols = ["S1", "S2", "S3"]
-        trade_date = "20261228"
-        base_ms = 1_766_900_000 * MS_PER_SEC
-
-        # 模拟跨越 2 小时（每 15 秒每标的一条单笔 tick，共 480 个时间点 x 3 标的 = 1,440 条单笔 tick）
-        for step in range(480):
-            sec_ms = base_ms + step * 15 * MS_PER_SEC
-            for idx, sym in enumerate(symbols):
-                price = 100.0 + idx * 25.0 + step * 0.15 + ((step + idx) % 5) * 0.2
-                volume = 10.0 + ((step + idx) % 7) * 2.0
-                svc.on_tick(sec_ms + idx * 10, sym, price, volume, trade_date)
-
-        svc.finalize_day(trade_date)
-        bar_counts = {tf: store.read().num_rows for tf, store in svc.bar_stores.items()}
-        print(
-            "raw_ticks:", svc.raw_ticks.read().num_rows,
-            "tick_live:", svc.tick_live.read().num_rows,
-            "aligned_1s:", svc.aligned_1s.read().num_rows,
-            "bars:", bar_counts,
-        )
+        svc.run_multithreaded(symbols=["S1", "S2", "S3"], trade_date="20261228", steps=480)
     finally:
         svc.close()

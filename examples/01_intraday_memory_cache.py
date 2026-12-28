@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import sys
 from pathlib import Path
 
 import pyarrow as pa
@@ -49,6 +51,13 @@ class IntradayMemoryCache:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        stream=sys.stdout,
+        format="%(asctime)s [%(levelname)s] %(message)s",
+        datefmt="%H:%M:%S",
+    )
+    logger = logging.getLogger("intraday_cache")
     cache = IntradayMemoryCache(Path("./archive"))
     try:
         for t in (1000, 2000, 3000):
@@ -56,7 +65,7 @@ if __name__ == "__main__":
                 {"ts_ns": [t, t], "symbol": ["S1", "S2"], "price": [10.0 + t * 1e-3, 20.0 + t * 1e-3]},
                 partition="20261228",
             )
-        print("live S1 rows:", cache.query_live("S1").num_rows)
+        logger.info("live S1 rows=%d", cache.query_live("S1").num_rows)
         cache.export_eod("20261228")
     finally:
         cache.close()

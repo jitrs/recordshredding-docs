@@ -126,7 +126,7 @@ All scripts below are standalone, runnable long-lived service examples (open `St
 | [05_dual_table_service.py](examples/05_dual_table_service.py) | **Dual-table separation**: raw + feature stores open together with live PyArrow `join` |
 | [06_wide_table_service.py](examples/06_wide_table_service.py) | **Combined wide table**: per-tick [ringstate](https://jitrs.github.io/ringstate-docs/) compute merged into one wide store with column projection |
 | [07_multithread_in_memory_swmr.py](examples/07_multithread_in_memory_swmr.py) | **In-process multi-thread SWMR (zero disk I/O)**: 1 writer thread computes live [ringstate](https://jitrs.github.io/ringstate-docs/) indicators into `in_memory()` while 3 reader threads query concurrently |
-| [08_live_multitimeframe_e2e.py](examples/08_live_multitimeframe_e2e.py) | **Multi-symbol E2E**: single-tick [ringstate](https://jitrs.github.io/ringstate-docs/) `LiveEngine.put` → 1s aligned `commit_at`/`flush` → native `15s`/`1m`/`5m`/`15m`/`1h` resample tables persisted to disk |
+| [08_live_multitimeframe_e2e.py](examples/08_live_multitimeframe_e2e.py) | **Multi-thread + multi-timeframe + disk E2E**: 1 writer thread (`LiveEngine.put` → 1s `commit_at`/`flush` → 8 disk tables for `15s`/`1m`/`5m`/`15m`/`1h`) + 3 concurrent reader threads |
 
 ## FAQ
 

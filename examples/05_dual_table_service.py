@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import sys
 from pathlib import Path
 
 import pyarrow as pa
@@ -85,6 +87,13 @@ class DualTableService:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        stream=sys.stdout,
+        format="%(asctime)s [%(levelname)s] %(message)s",
+        datefmt="%H:%M:%S",
+    )
+    logger = logging.getLogger("dual_table")
     svc = DualTableService(Path("./data/dual"))
     try:
         symbols = ["S1", "S2", "S3"]
@@ -98,6 +107,6 @@ if __name__ == "__main__":
             )
             svc.on_tick(tick, "20261228")
         joined = svc.query_joined()
-        print("joined rows:", joined.num_rows, "cols:", joined.column_names)
+        logger.info("joined rows=%d cols=%s", joined.num_rows, joined.column_names)
     finally:
         svc.close()
