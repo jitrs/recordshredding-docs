@@ -41,7 +41,7 @@ Requires Python `>= 3.11` and `pyarrow >= 21.0`.
 pip install recordshredding
 ```
 
-20 lines showing **live append → immediate zero-copy `ringstate` compute before sealing → one-line cold Parquet promotion**:
+25 lines showing **live append → immediate zero-copy multi-indicator `ringstate` compute before sealing → one-line cold Parquet promotion**:
 
 ```python
 import recordshredding as rshd
@@ -56,18 +56,23 @@ schema = SchemaDef(
     ],
     key_column="ts_ns",
 )
-engine = rs.BatchEngine.compile(
-    'schema { ts_ns: Int64, symbol: String, price: Float64 }\n'
-    'key entity = "symbol"\nkey time = "ts_ns"\n'
-    'export ma2 = rolling_mean($price, 2).over("symbol")\n'
-)
+engine = rs.BatchEngine.compile("""
+schema { ts_ns: Int64, symbol: String, price: Float64 }
+key entity = "symbol"
+key time = "ts_ns"
+export ma5 = rolling_mean($price, 5).over("symbol")
+export vol5 = rolling_std($price, 5).over("symbol")
+export z5 = ($price - ma5) / (vol5 + 1e-9)
+export ewm3 = ewm_mean($price, span=3).over("symbol")
+""")
 
 with rshd.open("./data/ticks", schema=schema) as store:
-    # 1. Shred on write: live rows are immediately readable zero-copy and computable via ringstate
-    for t in (1000, 2000, 3000):
-        store.append({"ts_ns": [t], "symbol": ["S1"], "price": [100.0 + t * 1e-3]}, series="S1")
-        ma2 = engine.eval(store.read(series="S1"))["ma2"].to_pylist()
-        print(f"t={t} -> live rows={len(ma2)}, latest ma2={ma2[-1]}")
+    # 1. Shred on write: live rows are immediately readable zero-copy for 4 live indicators
+    for i, px in enumerate((100.0, 101.2, 100.8, 102.5, 103.1, 104.0), start=1):
+        store.append({"ts_ns": [i * 1000], "symbol": ["S1"], "price": [px]}, series="S1")
+        out = engine.eval(store.read(series="S1"))
+        latest = {k: round(out[k][-1].as_py(), 3) for k in ("ma5", "vol5", "z5", "ewm3") if out[k][-1].as_py() is not None}
+        print(f"tick={i} | live rows={out.num_rows} | {latest}")
 
     # 2. Seal and atomically promote to Zstd Parquet (same query API merges hot + cold)
     store.seal()
