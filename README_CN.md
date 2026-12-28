@@ -138,4 +138,6 @@ with rshd.open("./data/ticks", schema=schema) as store:
 
 ## 许可与第三方声明
 
+本项目采用 [Apache License 2.0](LICENSE) 协议授权。
+
 本包分发的二进制组件所包含的第三方开源许可声明详见 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)。

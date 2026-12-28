@@ -138,4 +138,6 @@ All scripts below are standalone, runnable long-lived service examples (open `St
 
 ## License & Third-Party Notices
 
+Licensed under the [Apache License 2.0](LICENSE).
+
 Third-party open-source license notices for the distributed native binaries are listed in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
