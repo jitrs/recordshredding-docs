@@ -18,7 +18,7 @@ EXAMPLE_SCRIPTS = sorted(EXAMPLES_DIR.glob("*.py"))
 @pytest.mark.parametrize("script", EXAMPLE_SCRIPTS, ids=lambda p: p.name)
 def test_example_script_runs_cleanly(script: Path, tmp_path: Path) -> None:
     spec = importlib.util.find_spec("recordshredding")
-    env = dict(os.environ)
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
     if spec is None or (
         spec.origin is not None and Path(spec.origin).resolve().is_relative_to(PKG_ROOT.resolve())
     ):
@@ -29,6 +29,7 @@ def test_example_script_runs_cleanly(script: Path, tmp_path: Path) -> None:
         env=env,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=False,
     )
     assert res.returncode == 0, f"{script.name} failed (exit={res.returncode}):\n{res.stderr}"
