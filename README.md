@@ -30,28 +30,6 @@ Analytics and high-frequency time-series workloads face a fundamental storage tr
 - **Dataset**: 50,000 rows × 50 series × 3 cols (raw Arrow `1.14 MiB`, Python peak RAM `2.29 MiB`)
 - **Reproduce**: `pytest tests/test_perf_smoke.py -s` ([source](tests/test_perf_smoke.py))
 
-## Core Principles
-
-1. **Columnar Shredding on Write**
-   Incoming records are shredded by fixed schema at write time into pre-allocated, 64-byte-aligned `mmap` or anonymous shared-memory columnar pages. Appends perform sequential memory copies and advance atomic row watermarks—no table locks, no rewriting historical data.
-2. **Zero-Copy Columnar Reads (Apache Arrow)**
-   Hot data sits in memory in Arrow-aligned contiguous column buffers, and cold archives stream columnar batches natively. Readers merge hot and cold tiers transparently over a single Arrow C Stream with zero deserialization or value-buffer copies on hot pages.
-   - **Unified storage + compute and stream + batch with [ringstate](https://jitrs.github.io/ringstate-docs/)**: `recordshredding` handles low-latency hot/cold storage while [ringstate](https://jitrs.github.io/ringstate-docs/) runs live incremental and historical batch calculations directly on the columnar stream.
-   - **Open Arrow ecosystem**: zero-copy interop with **PyArrow, Polars, DuckDB, and Pandas**.
-3. **Single-Writer Multi-Reader (SWMR) & In-Process / Cross-Process Sharing**
-   - **In-process**: one writer and multiple readers share the same columnar memory pages—no queue serialization or per-consumer copies, keeping latency and peak RAM low.
-   - **Cross-process**: ingestion, live feature compute, and ad-hoc query processes map the same hot files via the OS page cache, eliminating socket/broker re-serialization while isolating process failure domains.
-   - **Write-lock safety**: OS-level exclusive file locks (automatically released on exit or crash) and in-process mutexes enforce single-writer safety without ever blocking wait-free readers.
-
-## Four Storage & Tiering Modes
-
-| Mode | Entry Point | Hot Disk Flush | Cold Archive (Parquet / Vortex / Feather) | Best For |
-| :--- | :--- | :---: | :---: | :--- |
-| **1. Pure In-Memory** | `in_memory()` | No (zero disk I/O) | No | Live feature compute, in-process caches, ephemeral streaming analytics |
-| **2. Memory + Disk Flush** | `open()` / `write()` | Yes (`mmap`) | No | Low-latency hot stores requiring crash recovery and cross-process sharing |
-| **3. In-Memory + Cold Export** | `in_memory()` + `export()` | No (zero hot disk I/O) | Yes (on demand) | Zero disk overhead intraday, direct cold archive export at end-of-day |
-| **4. Memory + Disk + Cold Tiering** | `open()` + `promote()` / `compact()` | Yes (active partitions) | Yes (historical partitions) | Full production lifecycle: crash-safe hot ingest, compressed cold storage, unified queries |
-
 ## Installation & 30-Second Quick Start
 
 Requires Python `>= 3.11` and `pyarrow >= 21.0`.
@@ -97,6 +75,28 @@ with rshd.open("./data/ticks", schema=schema) as store:
     store.seal()
     store.promote(delete_source=True)
 ```
+
+## Core Principles
+
+1. **Columnar Shredding on Write**
+   Incoming records are shredded by fixed schema at write time into pre-allocated, 64-byte-aligned `mmap` or anonymous shared-memory columnar pages. Appends perform sequential memory copies and advance atomic row watermarks—no table locks, no rewriting historical data.
+2. **Zero-Copy Columnar Reads (Apache Arrow)**
+   Hot data sits in memory in Arrow-aligned contiguous column buffers, and cold archives stream columnar batches natively. Readers merge hot and cold tiers transparently over a single Arrow C Stream with zero deserialization or value-buffer copies on hot pages.
+   - **Unified storage + compute and stream + batch with [ringstate](https://jitrs.github.io/ringstate-docs/)**: `recordshredding` handles low-latency hot/cold storage while [ringstate](https://jitrs.github.io/ringstate-docs/) runs live incremental and historical batch calculations directly on the columnar stream.
+   - **Open Arrow ecosystem**: zero-copy interop with **PyArrow, Polars, DuckDB, and Pandas**.
+3. **Single-Writer Multi-Reader (SWMR) & In-Process / Cross-Process Sharing**
+   - **In-process**: one writer and multiple readers share the same columnar memory pages—no queue serialization or per-consumer copies, keeping latency and peak RAM low.
+   - **Cross-process**: ingestion, live feature compute, and ad-hoc query processes map the same hot files via the OS page cache, eliminating socket/broker re-serialization while isolating process failure domains.
+   - **Write-lock safety**: OS-level exclusive file locks (automatically released on exit or crash) and in-process mutexes enforce single-writer safety without ever blocking wait-free readers.
+
+## Four Storage & Tiering Modes
+
+| Mode | Entry Point | Hot Disk Flush | Cold Archive (Parquet / Vortex / Feather) | Best For |
+| :--- | :--- | :---: | :---: | :--- |
+| **1. Pure In-Memory** | `in_memory()` | No (zero disk I/O) | No | Live feature compute, in-process caches, ephemeral streaming analytics |
+| **2. Memory + Disk Flush** | `open()` / `write()` | Yes (`mmap`) | No | Low-latency hot stores requiring crash recovery and cross-process sharing |
+| **3. In-Memory + Cold Export** | `in_memory()` + `export()` | No (zero hot disk I/O) | Yes (on demand) | Zero disk overhead intraday, direct cold archive export at end-of-day |
+| **4. Memory + Disk + Cold Tiering** | `open()` + `promote()` / `compact()` | Yes (active partitions) | Yes (historical partitions) | Full production lifecycle: crash-safe hot ingest, compressed cold storage, unified queries |
 
 ## Four-Stage Durability Control
 
