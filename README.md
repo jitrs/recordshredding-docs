@@ -96,11 +96,11 @@ All scripts below are standalone, runnable long-lived service examples (open `St
 | :--- | :--- |
 | [01_intraday_memory_cache.py](examples/01_intraday_memory_cache.py) | Intraday pure in-memory cache (zero hot disk I/O) + end-of-day export to Parquet / Vortex / Feather |
 | [02_market_data_service.py](examples/02_market_data_service.py) | Long-lived market data service + 4-stage durability + zero-downtime day rollover |
-| [03_ringstate_unified_engine.py](examples/03_ringstate_unified_engine.py) | `ringstate` unified storage/compute & stream/batch (`StreamEngine` live + `BatchEngine` replay) |
-| [04_arrow_ecosystem_reader.py](examples/04_arrow_ecosystem_reader.py) | Long-lived analytics reader with zero-copy `ringstate` Batch / Polars / DuckDB / PyArrow / Pandas |
+| [03_ringstate_unified_engine.py](examples/03_ringstate_unified_engine.py) | [ringstate](https://jitrs.github.io/ringstate-docs/) unified storage/compute & stream/batch (`StreamEngine` live + `BatchEngine` replay) |
+| [04_arrow_ecosystem_reader.py](examples/04_arrow_ecosystem_reader.py) | Long-lived analytics reader with zero-copy [ringstate](https://jitrs.github.io/ringstate-docs/) Batch / Polars / DuckDB / PyArrow / Pandas |
 | [05_dual_table_service.py](examples/05_dual_table_service.py) | **Dual-table separation**: raw + feature stores open together with live PyArrow `join` |
-| [06_wide_table_service.py](examples/06_wide_table_service.py) | **Combined wide table**: per-tick `ringstate` compute merged into one wide store with column projection |
-| [07_live_multitimeframe_e2e.py](examples/07_live_multitimeframe_e2e.py) | **Multi-symbol E2E**: single-tick `ringstate` `LiveEngine.put` → 1s aligned `commit_at`/`flush` → native `15s`/`1m`/`5m`/`15m`/`1h` resample tables persisted to disk |
+| [06_wide_table_service.py](examples/06_wide_table_service.py) | **Combined wide table**: per-tick [ringstate](https://jitrs.github.io/ringstate-docs/) compute merged into one wide store with column projection |
+| [07_live_multitimeframe_e2e.py](examples/07_live_multitimeframe_e2e.py) | **Multi-symbol E2E**: single-tick [ringstate](https://jitrs.github.io/ringstate-docs/) `LiveEngine.put` → 1s aligned `commit_at`/`flush` → native `15s`/`1m`/`5m`/`15m`/`1h` resample tables persisted to disk |
 
 ## FAQ
 

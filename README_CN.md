@@ -96,11 +96,11 @@ with rshd.open("./data/ticks", schema=schema) as store:
 | :--- | :--- |
 | [01_intraday_memory_cache.py](examples/01_intraday_memory_cache.py) | 盘中纯内存实时缓存（零热盘 I/O）+ 收盘统一导出 Parquet / Vortex / Feather |
 | [02_market_data_service.py](examples/02_market_data_service.py) | 常驻行情服务 + 四阶段持久化（`flush`/`checkpoint`/`seal`）+ 换日归档昨日不中断今日热写 |
-| [03_ringstate_unified_engine.py](examples/03_ringstate_unified_engine.py) | `ringstate` 存算一体 + 流批一体（在线 `StreamEngine` 写内存特征库 + 盘后 `BatchEngine` 同源回放） |
-| [04_arrow_ecosystem_reader.py](examples/04_arrow_ecosystem_reader.py) | 常驻分析读服务零拷贝对接 `ringstate` Batch / Polars / DuckDB / PyArrow / Pandas |
+| [03_ringstate_unified_engine.py](examples/03_ringstate_unified_engine.py) | [ringstate](https://jitrs.github.io/ringstate-docs/) 存算一体 + 流批一体（在线 `StreamEngine` 写内存特征库 + 盘后 `BatchEngine` 同源回放） |
+| [04_arrow_ecosystem_reader.py](examples/04_arrow_ecosystem_reader.py) | 常驻分析读服务零拷贝对接 [ringstate](https://jitrs.github.io/ringstate-docs/) Batch / Polars / DuckDB / PyArrow / Pandas |
 | [05_dual_table_service.py](examples/05_dual_table_service.py) | **双表分离**：常驻持有原始表与特征表 + PyArrow 实时 `join` 关联读取 |
-| [06_wide_table_service.py](examples/06_wide_table_service.py) | **双表合一**：逐 tick 经 `ringstate` 计算后合成单宽表写入 + 按列裁剪读取 |
-| [07_live_multitimeframe_e2e.py](examples/07_live_multitimeframe_e2e.py) | **多标的 E2E**：单条 tick → `ringstate` `LiveEngine.put` 实时指标 → 每秒对齐 `commit_at`/`flush` → `15s`/`1m`/`5m`/`15m`/`1h` 多周期实表与指标存盘 |
+| [06_wide_table_service.py](examples/06_wide_table_service.py) | **双表合一**：逐 tick 经 [ringstate](https://jitrs.github.io/ringstate-docs/) 计算后合成单宽表写入 + 按列裁剪读取 |
+| [07_live_multitimeframe_e2e.py](examples/07_live_multitimeframe_e2e.py) | **多标的 E2E**：单条 tick → [ringstate](https://jitrs.github.io/ringstate-docs/) `LiveEngine.put` 实时指标 → 每秒对齐 `commit_at`/`flush` → `15s`/`1m`/`5m`/`15m`/`1h` 多周期实表与指标存盘 |
 
 ## 常见问题
 
