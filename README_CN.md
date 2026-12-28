@@ -24,6 +24,38 @@
    - **跨进程**：写进程、计算进程与查询进程直接映射同一份热数据，借由 OS 页缓存共享物理内存，免二次转发且天然隔离进程故障域。
    - **写锁保障**：写入端通过操作系统独占文件锁（进程退出或崩溃自动释放）与进程内互斥锁确保单写者安全，避免双写冲突；读端全程无锁，按原子水位并发读取，读写互不阻塞。
 
+## 性能实测
+
+> **测试硬件与环境**：AMD Ryzen 9 9950X3D (16 核 32 线程) · 128 GiB RAM · Samsung SSD 9100 PRO 2TB NVMe · Linux 6.12 (x86_64) · Python 3.12.16
+> **测试规模与复现**：`pytest tests/test_perf_smoke.py -s`（50,000 行 × 50 标的 × 3 列，原始 Arrow 约 `1.14 MiB`，Python 峰值内存约 `2.29 MiB`）
+
+### 存储、读取与冷归档吞吐
+
+| 场景 | 行数 | 耗时 | 吞吐 | 说明 |
+| :--- | ---: | ---: | ---: | :--- |
+| 纯内存批量写入 | 50,000 | 4.70 ms | 10.64 M rows/s | 匿名共享内存 |
+| 纯内存零拷贝全量读取 | 50,000 | 0.47 ms | 105.96 M rows/s | Arrow Table |
+| 纯内存单标的 + 时间窗裁剪 | 101 | 0.02 ms | 5.70 M rows/s | 10% 窗口下推 |
+| 磁盘热段批量写入 | 50,000 | 4.89 ms | 10.23 M rows/s | 无 `fsync` |
+| 磁盘热段持久化检查点 | 50,000 | 11.54 ms | 4.33 M rows/s | `checkpoint()` + `fsync` |
+| 磁盘热段零拷贝全量读取 | 50,000 | 0.92 ms | 54.55 M rows/s | Arrow Table |
+| 冷热混合全量读取 | 55,000 | 2.11 ms | 26.05 M rows/s | 同分区冷 + 热合并 |
+| 导出 Parquet (Zstd) | 55,000 | 11.36 ms | 4.84 M rows/s | `36.4 KiB`（相对原始 Arrow **35.4×** 压缩） |
+| 导出 Vortex (Zstd) | 55,000 | 17.19 ms | 3.20 M rows/s | `114.7 KiB`（相对原始 Arrow **11.2×** 压缩） |
+| 导出 Feather | 55,000 | 3.02 ms | 18.22 M rows/s | `1.30 MiB` |
+
+### 存算一体特征计算对比（5 项窗口 + 截面指标：`ma5 / ma20 / sd20 / z20 / cs_z`）
+
+| 模式与引擎 | 行数 | 耗时 | 吞吐 | 相对加速 |
+| :--- | ---: | ---: | ---: | :--- |
+| **批量 50,000 行（纯内存）** · [ringstate](https://jitrs.github.io/ringstate-docs/) Batch | 50,000 | **10.55 ms** | **4.74 M rows/s** | **2.6× DuckDB / 1.5× Polars** |
+| **批量 50,000 行（纯内存）** · Polars Window | 50,000 | 15.87 ms | 3.15 M rows/s | — |
+| **批量 50,000 行（纯内存）** · DuckDB Window | 50,000 | 27.85 ms | 1.80 M rows/s | — |
+| **流式 200 ticks × 50 标的** · [ringstate](https://jitrs.github.io/ringstate-docs/) `step` | 10,000 | **14.93 ms** | **669.8 K rows/s** | **44.8× DuckDB / 27.0× Polars** |
+| **流式 200 ticks × 50 标的** · [ringstate](https://jitrs.github.io/ringstate-docs/) Batch | 10,000 | 125.82 ms | 79.5 K rows/s | 5.3× DuckDB / 3.2× Polars |
+| **流式 200 ticks × 50 标的** · Polars Window | 10,000 | 403.24 ms | 24.8 K rows/s | — |
+| **流式 200 ticks × 50 标的** · DuckDB Window | 10,000 | 669.58 ms | 14.9 K rows/s | — |
+
 ## 四种存储与分层模式
 
 | 模式 | 对应入口 | 磁盘刷盘 | 冷归档 (Parquet / Vortex / Feather) | 适用场景 |
