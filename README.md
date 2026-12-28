@@ -41,10 +41,11 @@ Requires Python `>= 3.11` and `pyarrow >= 21.0`.
 pip install recordshredding
 ```
 
-15 lines showing **live append → immediate zero-copy read before sealing → one-line cold Parquet promotion**:
+20 lines showing **live append → immediate zero-copy `ringstate` compute before sealing → one-line cold Parquet promotion**:
 
 ```python
 import recordshredding as rshd
+import ringstate as rs
 from recordshredding import ColumnDef, ColumnTypeFixedStr, ColumnTypeFloat64, ColumnTypeInt64, SchemaDef
 
 schema = SchemaDef(
@@ -55,13 +56,18 @@ schema = SchemaDef(
     ],
     key_column="ts_ns",
 )
+engine = rs.BatchEngine.compile(
+    'schema { ts_ns: Int64, symbol: String, price: Float64 }\n'
+    'key entity = "symbol"\nkey time = "ts_ns"\n'
+    'export ma2 = rolling_mean($price, 2).over("symbol")\n'
+)
 
 with rshd.open("./data/ticks", schema=schema) as store:
-    # 1. Shred on write: live rows are immediately readable zero-copy without sealing
+    # 1. Shred on write: live rows are immediately readable zero-copy and computable via ringstate
     for t in (1000, 2000, 3000):
         store.append({"ts_ns": [t], "symbol": ["S1"], "price": [100.0 + t * 1e-3]}, series="S1")
-        live = store.read(series="S1", columns=["ts_ns", "price"])
-        print(f"t={t} -> live rows={live.num_rows}, prices={live['price'].to_pylist()}")
+        ma2 = engine.eval(store.read(series="S1"))["ma2"].to_pylist()
+        print(f"t={t} -> live rows={len(ma2)}, latest ma2={ma2[-1]}")
 
     # 2. Seal and atomically promote to Zstd Parquet (same query API merges hot + cold)
     store.seal()
