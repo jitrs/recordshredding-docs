@@ -28,7 +28,7 @@ Analytics and high-frequency time-series workloads face a fundamental storage tr
 - **Hardware**: AMD Ryzen 9 9950X3D (16C / 32T) / 128 GiB RAM / Samsung SSD 9100 PRO 2TB NVMe
 - **OS & Runtime**: Linux 6.12 (`x86_64`) / Python 3.12.16
 - **Dataset**: 50,000 rows × 50 series × 3 cols (raw Arrow `1.14 MiB`, Python peak RAM `2.29 MiB`)
-- **Reproduce**: `pytest tests/test_perf_smoke.py -s`
+- **Reproduce**: `pytest tests/test_perf_smoke.py -s` ([source](tests/test_perf_smoke.py))
 
 ## Core Principles
 
