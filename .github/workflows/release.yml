@@ -31,7 +31,7 @@ jobs:
           CIBW_ARCHS_WINDOWS: "AMD64"
           CIBW_MANYLINUX_X86_64_IMAGE: "manylinux_2_28"
           CIBW_TEST_REQUIRES: "pytest ringstate polars duckdb pandas"
-          CIBW_TEST_COMMAND: "pytest {project}/tests/test_unit_contracts.py {project}/tests/test_e2e_workflows.py {project}/tests/test_ecosystem_interop.py {project}/tests/test_examples.py -v"
+          CIBW_TEST_COMMAND: "pytest {project}/tests/test_unit_contracts.py {project}/tests/test_e2e_workflows.py {project}/tests/test_tiered_storage.py {project}/tests/test_ecosystem_interop.py {project}/tests/test_examples.py -v"
 
       - name: Upload wheel artifacts
         uses: actions/upload-artifact@v7

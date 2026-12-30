@@ -34,7 +34,7 @@ class DataFrameInterchange(Protocol):
         ...
 TableInput: TypeAlias = pa.Table | pa.RecordBatch | pa.RecordBatchReader | ArrowStreamExportable | ArrowConvertible | DataFrameInterchange | Mapping[str, Sequence[object]] | Sequence[Mapping[str, object]]
 
-def batches(path: PathLike, *, columns: Sequence[str] | None=None, partitions: Sequence[str] | None=None, series: str | None=None, start: int | None=None, end: int | None=None, utf8: bool=True, partition_column: str | None=None, series_column: str | None=None) -> pa.RecordBatchReader:
+def batches(path: PathLike, *, columns: Sequence[str] | None=None, partitions: Sequence[str] | None=None, series: str | None=None, start: int | None=None, end: int | None=None, utf8: bool=True, partition_column: str | None=None, series_column: str | None=None, read_only_tiers: Sequence[PathLike] | None=None, ignore_unavailable_tiers: bool=False) -> pa.RecordBatchReader:
     """Open a zero-copy PyArrow ``RecordBatchReader`` over a ``.rshd`` file, directory, or dataset.
 
     Auto-detects whether ``path`` is a single ``.rshd`` segment, a flat segment directory, or a
@@ -61,7 +61,7 @@ def batches(path: PathLike, *, columns: Sequence[str] | None=None, partitions: S
         RecordShreddingError: If the path is invalid, corrupt, or has incompatible schemas.
     """
 
-def read(path: PathLike, *, columns: Sequence[str] | None=None, partitions: Sequence[str] | None=None, series: str | None=None, start: int | None=None, end: int | None=None, utf8: bool=True, partition_column: str | None=None, series_column: str | None=None) -> pa.Table:
+def read(path: PathLike, *, columns: Sequence[str] | None=None, partitions: Sequence[str] | None=None, series: str | None=None, start: int | None=None, end: int | None=None, utf8: bool=True, partition_column: str | None=None, series_column: str | None=None, read_only_tiers: Sequence[PathLike] | None=None, ignore_unavailable_tiers: bool=False) -> pa.Table:
     """Read matching rows into a zero-copy PyArrow ``Table``.
 
     Convenience wrapper around ``batches(...).read_all()`` that auto-detects single ``.rshd``
@@ -114,7 +114,7 @@ def write(data: TableInput, path: PathLike, *, key: str | None=None, series: str
         RecordShreddingError: On schema mismatch, null violation, ordering violation, or I/O error.
     """
 
-def promote(root: PathLike, *, partition: str | None=None, delete_source: bool=False) -> PromoteSummary:
+def promote(root: PathLike, *, cold_root: PathLike | None=None, partition: str | None=None, delete_source: bool=False) -> PromoteSummary:
     """Promote sealed ``.rshd`` segments into Zstd-compressed cold ``.parquet`` archives.
 
     Only sealed, uncovered segments are promoted; open live segments are left untouched.
@@ -240,7 +240,7 @@ class Store:
             RecordShreddingError: On schema mismatch, ordering violation, or if store is closed.
         """
 
-    def batches(self, *, columns: Sequence[str] | None=None, partitions: Sequence[str] | None=None, series: str | None=None, start: int | None=None, end: int | None=None, utf8: bool=True, partition_column: str | None=None, series_column: str | None=None) -> pa.RecordBatchReader:
+    def batches(self, *, columns: Sequence[str] | None=None, partitions: Sequence[str] | None=None, series: str | None=None, start: int | None=None, end: int | None=None, utf8: bool=True, partition_column: str | None=None, series_column: str | None=None, read_only_tiers: Sequence[PathLike] | None=None, ignore_unavailable_tiers: bool=False) -> pa.RecordBatchReader:
         """Open a zero-copy PyArrow ``RecordBatchReader`` over all hot and cold data in this store.
 
         Args:
@@ -261,7 +261,7 @@ class Store:
             RecordShreddingError: If the store is closed or has no readable segments.
         """
 
-    def read(self, *, columns: Sequence[str] | None=None, partitions: Sequence[str] | None=None, series: str | None=None, start: int | None=None, end: int | None=None, utf8: bool=True, partition_column: str | None=None, series_column: str | None=None) -> pa.Table:
+    def read(self, *, columns: Sequence[str] | None=None, partitions: Sequence[str] | None=None, series: str | None=None, start: int | None=None, end: int | None=None, utf8: bool=True, partition_column: str | None=None, series_column: str | None=None, read_only_tiers: Sequence[PathLike] | None=None, ignore_unavailable_tiers: bool=False) -> pa.Table:
         """Read matching rows from this store into a zero-copy PyArrow ``Table``.
 
         Convenience wrapper around ``self.batches(...).read_all()``.
@@ -390,7 +390,7 @@ class Store:
         after ``close()`` until Python garbage-collects them.
         """
 
-def open(path: PathLike, *, schema: SchemaDef | None=None, policy: OrderPolicy=OrderPolicy.NON_DECREASING, default_str_width: int=64, page_rows: int | None=None, max_series: int | None=None, max_pages: int | None=None) -> Store:
+def open(path: PathLike, *, schema: SchemaDef | None=None, policy: OrderPolicy=OrderPolicy.NON_DECREASING, default_str_width: int=64, page_rows: int | None=None, max_series: int | None=None, max_pages: int | None=None, cold_root: PathLike | None=None, read_only_tiers: Sequence[PathLike] | None=None, ignore_unavailable_tiers: bool=False) -> Store:
     """Open or create a disk-backed ``Store`` over a ``.rshd`` file or partitioned dataset root.
 
     When reopening an existing dataset with ``schema=None``, the schema (including ordering key
@@ -413,7 +413,7 @@ def open(path: PathLike, *, schema: SchemaDef | None=None, policy: OrderPolicy=O
         RecordShreddingError: On invalid configuration, schema conflict, or I/O failure.
     """
 
-def in_memory(schema: SchemaDef, *, policy: OrderPolicy=OrderPolicy.NON_DECREASING, default_str_width: int=64, page_rows: int | None=None, max_series: int | None=None, max_pages: int | None=None) -> Store:
+def in_memory(schema: SchemaDef, *, policy: OrderPolicy=OrderPolicy.NON_DECREASING, default_str_width: int=64, page_rows: int | None=None, max_series: int | None=None, max_pages: int | None=None, cold_root: PathLike | None=None, read_only_tiers: Sequence[PathLike] | None=None, ignore_unavailable_tiers: bool=False) -> Store:
     """Create an isolated volatile in-memory ``Store`` with zero filesystem I/O.
 
     Supports live zero-copy Arrow reads, ``flush()`` (no-op), ``seal()`` (in-memory freeze),

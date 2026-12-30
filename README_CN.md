@@ -11,6 +11,17 @@
 
 `recordshredding` 是一款面向实时高频时序与分析场景的列式**嵌入式数据库 / 存储引擎**，旨在打破这一取舍——**同时兼顾行式的实时低延迟追加，与列式的零拷贝向量化计算**。
 
+## 跨平台四层存储（内存 + SSD + HDD + NAS）
+
+在 Linux 与 Windows 上原生支持四层目录联合查询，通过统一的零拷贝 Arrow C Stream（`batches()` / `read()`）惰性流式一口气读回，自动按“高热优先、分区级遮蔽”防副本重复读，并支持列裁剪与 Parquet RowGroup `min`/`max` 范围裁剪：
+
+| 层级 | 存储介质 | 文件格式与目录规范 | 读写权限 | 配置参数 |
+| :--- | :--- | :--- | :--- | :--- |
+| **L0 内存热层** | RAM（纯内存） | 匿名共享内存（列存页） | 可读写（零磁盘 I/O） | `rshd.in_memory()` |
+| **L1 磁盘热层** | SSD / NVMe | `<active_root>/<partition>/<seg>.rshd` | 可读写（`mmap` + 四阶段持久化） | `rshd.open(path)` |
+| **L2 冷存层** | HDD | `<cold_root>/<partition>/*.parquet`（含 `.committed`） | 可读写（`promote()` / `compact()` 目标盘） | `cold_root=...` |
+| **L3 归档层** | NAS / 归档盘 | `<tier_root>/<partition>/<series>[-<digits>].parquet` | 绝对只读（零写入，不要求 `.committed`） | `read_only_tiers=[...]` |
+
 ## 性能实测
 
 | 场景 | 行数 | 耗时 | 吞吐 | 说明 |
@@ -122,6 +133,7 @@ with rshd.open("./data/ticks", schema=schema) as store:
 | [07_multithread_in_memory_swmr.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/07_multithread_in_memory_swmr.py) | **同进程多线程一写多读（零写盘）**：1 个写线程经 [ringstate](https://jitrs.github.io/ringstate-docs/) `LiveEngine` 写纯内存 `Store`，3 个读线程并发零拷贝读取实时指标 |
 | [08_live_multitimeframe_e2e.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/08_live_multitimeframe_e2e.py) | **多线程 + 多周期 + 写盘 E2E**：1 写线程（单条 tick → [ringstate](https://jitrs.github.io/ringstate-docs/) `LiveEngine.put` → 每秒 `commit_at`/`flush` → `15s`/`1m`/`5m`/`15m`/`1h` 8 表落盘）+ 3 读线程并发零拷贝查热表 |
 | [09_multiprocess_swmr_and_write_lock.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/09_multiprocess_swmr_and_write_lock.py) | **多进程一写多读 + 写锁互斥**：1 写进程 + 2 读进程无锁并发读同一目录，第 2 个冲突写进程立刻被 `.writer.lock` 拦截，主写退出后自动释放锁无缝接管 |
+| [10_tiered_lifecycle_memory_ssd_hdd_nas.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/10_tiered_lifecycle_memory_ssd_hdd_nas.py) | **跨平台四层全生命周期（内存 + SSD + HDD + NAS）**：SSD 热刷盘 + 跨盘转冷到 HDD + 历史分区归档迁移至只读 NAS + 盘中纯内存写入 + 一口气跨四层零拷贝流式读回 |
 
 ## 常见问题
 

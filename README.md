@@ -11,6 +11,17 @@ Analytics and high-frequency time-series workloads face a fundamental storage tr
 
 `recordshredding` is a columnar **embedded database / storage engine** built to eliminate this trade-off—**combining row-store real-time append latency with columnar zero-copy vectorized compute**.
 
+## Cross-Platform Four-Tier Storage (Memory + SSD + HDD + NAS)
+
+Natively spans four storage tiers across Linux and Windows, with unified lazy zero-copy Arrow C Stream reads (`batches()` / `read()`), partition-level shadowing (nearest tier wins, zero duplicate reads), column projection, and Parquet RowGroup `min`/`max` pruning:
+
+| Tier | Medium | Format & Layout | Access Mode | Parameter |
+| :--- | :--- | :--- | :--- | :--- |
+| **L0 Hot (Live)** | RAM (In-Memory) | Anonymous shared memory (`.rshd` layout) | Read / Write (zero disk I/O) | `rshd.in_memory()` |
+| **L1 Hot (Disk)** | SSD / NVMe | `<active_root>/<partition>/<seg>.rshd` | Read / Write (`mmap`, 4-stage durability) | `rshd.open(path)` |
+| **L2 Cold** | HDD | `<cold_root>/<partition>/*.parquet` (+ `.committed`) | Read / Write (`promote()` / `compact()`) | `cold_root=...` |
+| **L3 Archive** | NAS / Archive Drive | `<tier_root>/<partition>/<series>[-<digits>].parquet` | Strictly Read-Only (zero writes, no `.committed` required) | `read_only_tiers=[...]` |
+
 ## Performance Benchmarks
 
 | Scenario | Rows | Latency | Throughput | Notes |
@@ -122,6 +133,7 @@ All scripts below are standalone, runnable long-lived service examples (open `St
 | [07_multithread_in_memory_swmr.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/07_multithread_in_memory_swmr.py) | **In-process multi-thread SWMR (zero disk I/O)**: 1 writer thread computes live [ringstate](https://jitrs.github.io/ringstate-docs/) indicators into `in_memory()` while 3 reader threads query concurrently |
 | [08_live_multitimeframe_e2e.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/08_live_multitimeframe_e2e.py) | **Multi-thread + multi-timeframe + disk E2E**: 1 writer thread ([ringstate](https://jitrs.github.io/ringstate-docs/) `LiveEngine.put` → 1s `commit_at`/`flush` → 8 disk tables for `15s`/`1m`/`5m`/`15m`/`1h`) + 3 concurrent reader threads |
 | [09_multiprocess_swmr_and_write_lock.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/09_multiprocess_swmr_and_write_lock.py) | **Multi-process SWMR + write-lock exclusion**: 1 writer + 2 concurrent readers on the same dataset while a contending 2nd writer is immediately rejected by `.writer.lock`, with clean takeover after exit |
+| [10_tiered_lifecycle_memory_ssd_hdd_nas.py](https://github.com/jitrs/recordshredding-docs/blob/main/examples/10_tiered_lifecycle_memory_ssd_hdd_nas.py) | **Cross-platform 4-tier lifecycle (Memory + SSD + HDD + NAS)**: SSD hot flush + cross-drive `promote` to HDD + external read-only NAS archive migration + live `in_memory()` ingest + single unified streaming read across all 4 tiers |
 
 ## FAQ
 

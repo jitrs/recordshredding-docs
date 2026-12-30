@@ -145,6 +145,8 @@ class QueryOptions:
     convert_fixed_str_to_utf8: bool
     partition_column: str | None
     series_column: str | None
+    read_only_tiers: list[str]
+    ignore_unavailable_tiers: bool
 
 
 
@@ -180,6 +182,9 @@ class StoreOptions:
     page_rows: int | None
     max_series: int | None
     max_pages: int | None
+    cold_root: str | None
+    read_only_tiers: list[str]
+    ignore_unavailable_tiers: bool
 
 
 
@@ -438,6 +443,8 @@ def open_arrow_stream(path: str, opts: QueryOptions, out_stream_addr: int) -> No
     """
 def promote(root: str, partition: str | None, delete_source: bool) -> PromoteSummary:
     """Promotes sealed `.rshd` segments to Zstd `.parquet` across one or all partitions."""
+def promote_to(active_root: str, cold_root: str, partition: str | None, delete_source: bool) -> PromoteSummary:
+    """Promotes sealed `.rshd` segments from `active_root` directly into a separate `cold_root`."""
 def verify(path: str) -> VerifyReport:
     """Verifies integrity of `.rshd` segments and `.committed` Parquet manifests."""
 def write_ipc(path: str, ipc_bytes: bytes, opts: WriteOptions) -> WriteSummary:

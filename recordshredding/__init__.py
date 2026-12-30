@@ -145,6 +145,8 @@ def _make_query(
     utf8: bool = True,
     partition_column: str | None = None,
     series_column: str | None = None,
+    read_only_tiers: Sequence[PathLike] | None = None,
+    ignore_unavailable_tiers: bool = False,
 ) -> QueryOptions:
     return QueryOptions(
         columns=list(columns) if columns is not None else None,
@@ -155,6 +157,8 @@ def _make_query(
         convert_fixed_str_to_utf8=utf8,
         partition_column=partition_column,
         series_column=series_column,
+        read_only_tiers=[os.fspath(p) for p in read_only_tiers] if read_only_tiers else [],
+        ignore_unavailable_tiers=ignore_unavailable_tiers,
     )
 
 
@@ -215,6 +219,8 @@ def batches(
     utf8: bool = True,
     partition_column: str | None = None,
     series_column: str | None = None,
+    read_only_tiers: Sequence[PathLike] | None = None,
+    ignore_unavailable_tiers: bool = False,
 ) -> pa.RecordBatchReader:
     """Open a zero-copy PyArrow ``RecordBatchReader`` over a ``.rshd`` file, directory, or dataset.
 
@@ -233,6 +239,8 @@ def batches(
             when ``False``, keep zero-copy ``fixed_size_binary`` buffers.
         partition_column: Optional injected ``string`` column carrying each row's partition label.
         series_column: Optional injected ``string`` column carrying each row's series identifier.
+        read_only_tiers: Optional ordered list of read-only cold/archive tier directories (e.g. HDD, NAS).
+        ignore_unavailable_tiers: Skip missing/unreachable read-only tiers instead of raising an error.
 
     Returns:
         A streaming ``pyarrow.RecordBatchReader`` (supports ``with`` context management and
@@ -250,6 +258,8 @@ def batches(
         utf8=utf8,
         partition_column=partition_column,
         series_column=series_column,
+        read_only_tiers=read_only_tiers,
+        ignore_unavailable_tiers=ignore_unavailable_tiers,
     )
     path_str = os.fspath(path)
     return _import_c_stream(lambda addr: _ffi.open_arrow_stream(path_str, opts, addr))
@@ -266,6 +276,8 @@ def read(
     utf8: bool = True,
     partition_column: str | None = None,
     series_column: str | None = None,
+    read_only_tiers: Sequence[PathLike] | None = None,
+    ignore_unavailable_tiers: bool = False,
 ) -> pa.Table:
     """Read matching rows into a zero-copy PyArrow ``Table``.
 
@@ -283,6 +295,8 @@ def read(
             ``fixed_size_binary`` (``False``).
         partition_column: Optional injected ``string`` column for the partition label.
         series_column: Optional injected ``string`` column for the series identifier.
+        read_only_tiers: Optional ordered list of read-only cold/archive tier directories (e.g. HDD, NAS).
+        ignore_unavailable_tiers: Skip missing/unreachable read-only tiers instead of raising an error.
 
     Returns:
         A ``pyarrow.Table`` containing all matching rows across hot and cold tiers.
@@ -300,6 +314,8 @@ def read(
         utf8=utf8,
         partition_column=partition_column,
         series_column=series_column,
+        read_only_tiers=read_only_tiers,
+        ignore_unavailable_tiers=ignore_unavailable_tiers,
     ).read_all()
 
 
@@ -358,6 +374,7 @@ def write(
 def promote(
     root: PathLike,
     *,
+    cold_root: PathLike | None = None,
     partition: str | None = None,
     delete_source: bool = False,
 ) -> PromoteSummary:
@@ -366,7 +383,8 @@ def promote(
     Only sealed, uncovered segments are promoted; open live segments are left untouched.
 
     Args:
-        root: Dataset root directory.
+        root: Dataset root directory (or hot ``active_root`` when ``cold_root`` is set).
+        cold_root: Optional separate cold tier destination directory (e.g., HDD).
         partition: Optional single partition label (``"/"``-joined); ``None`` promotes all partitions.
         delete_source: Remove promoted ``.rshd`` source files after atomic manifest commit.
 
@@ -377,6 +395,8 @@ def promote(
     Raises:
         RecordShreddingError: If a sealed segment is unreadable/corrupt or I/O fails.
     """
+    if cold_root is not None:
+        return _ffi.promote_to(os.fspath(root), os.fspath(cold_root), partition, delete_source)
     return _ffi.promote(os.fspath(root), partition, delete_source)
 
 
@@ -545,6 +565,8 @@ class Store:
         utf8: bool = True,
         partition_column: str | None = None,
         series_column: str | None = None,
+        read_only_tiers: Sequence[PathLike] | None = None,
+        ignore_unavailable_tiers: bool = False,
     ) -> pa.RecordBatchReader:
         """Open a zero-copy PyArrow ``RecordBatchReader`` over all hot and cold data in this store.
 
@@ -558,6 +580,8 @@ class Store:
                 ``fixed_size_binary`` (``False``).
             partition_column: Optional injected ``string`` column for the partition label.
             series_column: Optional injected ``string`` column for the series identifier.
+            read_only_tiers: Optional extra read-only cold/archive tiers for this query.
+            ignore_unavailable_tiers: Skip missing/unreachable read-only tiers instead of failing.
 
         Returns:
             A streaming ``pyarrow.RecordBatchReader``.
@@ -574,6 +598,8 @@ class Store:
             utf8=utf8,
             partition_column=partition_column,
             series_column=series_column,
+            read_only_tiers=read_only_tiers,
+            ignore_unavailable_tiers=ignore_unavailable_tiers,
         )
         return _import_c_stream(lambda addr: self._inner.open_arrow_stream(opts, addr))
 
@@ -588,6 +614,8 @@ class Store:
         utf8: bool = True,
         partition_column: str | None = None,
         series_column: str | None = None,
+        read_only_tiers: Sequence[PathLike] | None = None,
+        ignore_unavailable_tiers: bool = False,
     ) -> pa.Table:
         """Read matching rows from this store into a zero-copy PyArrow ``Table``.
 
@@ -603,6 +631,8 @@ class Store:
                 ``fixed_size_binary`` (``False``).
             partition_column: Optional injected ``string`` column for the partition label.
             series_column: Optional injected ``string`` column for the series identifier.
+            read_only_tiers: Optional extra read-only cold/archive tiers for this query.
+            ignore_unavailable_tiers: Skip missing/unreachable read-only tiers instead of failing.
 
         Returns:
             A ``pyarrow.Table`` across active hot segments and promoted cold archives.
@@ -616,6 +646,8 @@ class Store:
             utf8=utf8,
             partition_column=partition_column,
             series_column=series_column,
+            read_only_tiers=read_only_tiers,
+            ignore_unavailable_tiers=ignore_unavailable_tiers,
         ).read_all()
 
     def flush(self) -> int:
@@ -773,6 +805,9 @@ def open(
     page_rows: int | None = None,
     max_series: int | None = None,
     max_pages: int | None = None,
+    cold_root: PathLike | None = None,
+    read_only_tiers: Sequence[PathLike] | None = None,
+    ignore_unavailable_tiers: bool = False,
 ) -> Store:
     """Open or create a disk-backed ``Store`` over a ``.rshd`` file or partitioned dataset root.
 
@@ -781,13 +816,16 @@ def open(
     archive footers.
 
     Args:
-        path: Path to a ``.rshd`` file or dataset root directory.
+        path: Path to a ``.rshd`` file, dataset root directory, or hot ``active_root`` when ``cold_root`` is set.
         schema: Optional explicit ``SchemaDef``.
         policy: Monotonicity policy enforced on the ordering key column.
         default_str_width: Default byte width for inferred string/binary columns (default ``64``).
         page_rows: Optional rows per columnar page.
         max_series: Optional maximum distinct series per segment.
         max_pages: Optional maximum pages per segment before automatic rollover.
+        cold_root: Optional separate writable cold tier directory (e.g., HDD) for ``promote()``/``compact()``.
+        read_only_tiers: Optional ordered list of read-only cold/archive tier directories (e.g., HDD, NAS).
+        ignore_unavailable_tiers: Skip missing/unreachable read-only tiers instead of raising an error.
 
     Returns:
         An open ``Store`` handle (recommended to use with ``with rs.open(...) as store:``).
@@ -802,6 +840,9 @@ def open(
         page_rows=page_rows,
         max_series=max_series,
         max_pages=max_pages,
+        cold_root=os.fspath(cold_root) if cold_root is not None else None,
+        read_only_tiers=[os.fspath(p) for p in read_only_tiers] if read_only_tiers else [],
+        ignore_unavailable_tiers=ignore_unavailable_tiers,
     )
     return Store(_ffi.Store.open(os.fspath(path), opts))
 
@@ -814,12 +855,16 @@ def in_memory(
     page_rows: int | None = None,
     max_series: int | None = None,
     max_pages: int | None = None,
+    cold_root: PathLike | None = None,
+    read_only_tiers: Sequence[PathLike] | None = None,
+    ignore_unavailable_tiers: bool = False,
 ) -> Store:
-    """Create an isolated volatile in-memory ``Store`` with zero filesystem I/O.
+    """Create an isolated volatile in-memory ``Store`` with zero filesystem I/O for hot writes.
 
     Supports live zero-copy Arrow reads, ``flush()`` (no-op), ``seal()`` (in-memory freeze),
-    and ``export()`` to Parquet/Vortex/IPC. Disk-only durability operations (``checkpoint()``,
-    ``promote()``, ``compact()``) fail fast with ``RecordShreddingError``.
+    and ``export()`` to Parquet/Vortex/IPC. Optional ``cold_root`` and ``read_only_tiers`` may be
+    attached for hybrid live-memory + on-disk cold/archive reads. Disk-only durability operations
+    (``checkpoint()``, ``promote()``, ``compact()``) fail fast with ``RecordShreddingError``.
 
     Args:
         schema: Explicit ``SchemaDef`` for the in-memory store.
@@ -828,6 +873,9 @@ def in_memory(
         page_rows: Optional rows per columnar page.
         max_series: Optional maximum distinct series per segment.
         max_pages: Optional maximum pages per segment before rollover.
+        cold_root: Optional on-disk cold directory attached for hybrid reads.
+        read_only_tiers: Optional ordered list of read-only cold/archive directories (e.g., HDD, NAS).
+        ignore_unavailable_tiers: Skip missing/unreachable read-only tiers instead of raising an error.
 
     Returns:
         An isolated in-memory ``Store`` handle.
@@ -839,5 +887,8 @@ def in_memory(
         page_rows=page_rows,
         max_series=max_series,
         max_pages=max_pages,
+        cold_root=os.fspath(cold_root) if cold_root is not None else None,
+        read_only_tiers=[os.fspath(p) for p in read_only_tiers] if read_only_tiers else [],
+        ignore_unavailable_tiers=ignore_unavailable_tiers,
     )
     return Store(_ffi.Store.in_memory(schema, opts))

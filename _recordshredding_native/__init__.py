@@ -527,6 +527,20 @@ def _boltffi_write_ec85588a25eeec83(src) -> bytes:
 _native._register_wire_codec("write_ec85588a25eeec83", _boltffi_write_ec85588a25eeec83)
 
 
+def _boltffi_write_d8f28f61165f7a07(active_root) -> bytes:
+    return _boltffi_wire_string(active_root)
+
+
+_native._register_wire_codec("write_d8f28f61165f7a07", _boltffi_write_d8f28f61165f7a07)
+
+
+def _boltffi_write_1c9b368b26c235c7(cold_root) -> bytes:
+    return _boltffi_wire_string(cold_root)
+
+
+_native._register_wire_codec("write_1c9b368b26c235c7", _boltffi_write_1c9b368b26c235c7)
+
+
 def _boltffi_write_237c135768b7fe81(opts) -> bytes:
     return opts._boltffi_wire()
 
@@ -1135,6 +1149,8 @@ class QueryOptions:
     convert_fixed_str_to_utf8: bool
     partition_column: str | None
     series_column: str | None
+    read_only_tiers: list[str]
+    ignore_unavailable_tiers: bool
 
     def _boltffi_wire(self) -> bytes:
         return b"".join((
@@ -1146,6 +1162,8 @@ class QueryOptions:
             _boltffi_wire_bool(self.convert_fixed_str_to_utf8),
             _boltffi_wire_optional(self.partition_column, lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0)),
             _boltffi_wire_optional(self.series_column, lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0)),
+            _boltffi_wire_sequence(self.read_only_tiers, len(self.read_only_tiers), lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0)),
+            _boltffi_wire_bool(self.ignore_unavailable_tiers),
         ))
 
     @classmethod
@@ -1169,6 +1187,8 @@ class QueryOptions:
             convert_fixed_str_to_utf8=reader.bool(),
             partition_column=reader.optional(lambda: reader.string()),
             series_column=reader.optional(lambda: reader.string()),
+            read_only_tiers=reader.sequence(lambda: reader.string()),
+            ignore_unavailable_tiers=reader.bool(),
         )
 
 
@@ -1234,6 +1254,9 @@ class StoreOptions:
     page_rows: int | None
     max_series: int | None
     max_pages: int | None
+    cold_root: str | None
+    read_only_tiers: list[str]
+    ignore_unavailable_tiers: bool
 
     def _boltffi_wire(self) -> bytes:
         return b"".join((
@@ -1243,6 +1266,9 @@ class StoreOptions:
             _boltffi_wire_optional(self.page_rows, lambda __boltffi_value_0: _boltffi_wire_u32(__boltffi_value_0)),
             _boltffi_wire_optional(self.max_series, lambda __boltffi_value_0: _boltffi_wire_u32(__boltffi_value_0)),
             _boltffi_wire_optional(self.max_pages, lambda __boltffi_value_0: _boltffi_wire_u32(__boltffi_value_0)),
+            _boltffi_wire_optional(self.cold_root, lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0)),
+            _boltffi_wire_sequence(self.read_only_tiers, len(self.read_only_tiers), lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0)),
+            _boltffi_wire_bool(self.ignore_unavailable_tiers),
         ))
 
     @classmethod
@@ -1264,6 +1290,9 @@ class StoreOptions:
             page_rows=reader.optional(lambda: reader.u32()),
             max_series=reader.optional(lambda: reader.u32()),
             max_pages=reader.optional(lambda: reader.u32()),
+            cold_root=reader.optional(lambda: reader.string()),
+            read_only_tiers=reader.sequence(lambda: reader.string()),
+            ignore_unavailable_tiers=reader.bool(),
         )
 
 
@@ -1546,6 +1575,9 @@ def open_arrow_stream(path: str, opts: QueryOptions, out_stream_addr: int) -> No
 def promote(root: str, partition: str | None, delete_source: bool) -> PromoteSummary:
     """Promotes sealed `.rshd` segments to Zstd `.parquet` across one or all partitions."""
     return _boltffi_call(_boltffi_read_d4a279f0b66ffdf1, lambda: _native.promote(root, _boltffi_wire_optional(partition, lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0)), delete_source))
+def promote_to(active_root: str, cold_root: str, partition: str | None, delete_source: bool) -> PromoteSummary:
+    """Promotes sealed `.rshd` segments from `active_root` directly into a separate `cold_root`."""
+    return _boltffi_call(_boltffi_read_d4a279f0b66ffdf1, lambda: _native.promote_to(active_root, cold_root, _boltffi_wire_optional(partition, lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0)), delete_source))
 def verify(path: str) -> VerifyReport:
     """Verifies integrity of `.rshd` segments and `.committed` Parquet manifests."""
     return _boltffi_read_wire(_boltffi_call(_boltffi_read_d4a279f0b66ffdf1, lambda: _native.verify(path)), lambda reader: VerifyReport._boltffi_from_reader(reader))
@@ -1598,6 +1630,7 @@ __all__ = [
     "inspect",
     "open_arrow_stream",
     "promote",
+    "promote_to",
     "verify",
     "write_ipc",
 ]
