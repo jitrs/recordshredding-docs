@@ -506,6 +506,13 @@ def _boltffi_write_a33c23bb733cd54d(opts) -> bytes:
 _native._register_wire_codec("write_a33c23bb733cd54d", _boltffi_write_a33c23bb733cd54d)
 
 
+def _boltffi_write_d6391a467412b407(merge) -> bytes:
+    return _boltffi_wire_optional(merge, lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0))
+
+
+_native._register_wire_codec("write_d6391a467412b407", _boltffi_write_d6391a467412b407)
+
+
 def _boltffi_write_14d497de296cd35f(dest) -> bytes:
     return _boltffi_wire_string(dest)
 
@@ -1513,9 +1520,12 @@ class Store:
         """Stage 4: Seals one partition (or all open writers when `partition` is `None`)."""
         return _boltffi_call(_boltffi_read_d4a279f0b66ffdf1, lambda: _native._boltffi_store_seal(self, _boltffi_wire_optional(partition, lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0))))
 
-    def promote(self, partition: str | None, delete_source: bool) -> PromoteSummary:
-        """Promotes sealed `.rshd` segments to Zstd `.parquet`."""
-        return _boltffi_call(_boltffi_read_d4a279f0b66ffdf1, lambda: _native._boltffi_store_promote(self, _boltffi_wire_optional(partition, lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0)), delete_source))
+    def promote(self, partition: str | None, delete_source: bool, merge: str | None) -> PromoteSummary:
+        """Promotes sealed `.rshd` segments to Zstd `.parquet`.
+
+        Optional `merge` selects the built-in Parquet layout rule: `"none"`, `"symbol"`, or `"time"`.
+        """
+        return _boltffi_call(_boltffi_read_d4a279f0b66ffdf1, lambda: _native._boltffi_store_promote(self, _boltffi_wire_optional(partition, lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0)), delete_source, _boltffi_wire_optional(merge, lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0))))
 
     def compact(self, partition: str | None) -> CompactSummary:
         """Compacts committed Parquet archives."""
@@ -1572,12 +1582,18 @@ def open_arrow_stream(path: str, opts: QueryOptions, out_stream_addr: int) -> No
     `out_stream_addr` points to a caller-allocated, properly aligned `FFI_ArrowArrayStream` slot.
     """
     _boltffi_call(_boltffi_read_d4a279f0b66ffdf1, lambda: _native.open_arrow_stream(path, opts._boltffi_wire(), out_stream_addr))
-def promote(root: str, partition: str | None, delete_source: bool) -> PromoteSummary:
-    """Promotes sealed `.rshd` segments to Zstd `.parquet` across one or all partitions."""
-    return _boltffi_call(_boltffi_read_d4a279f0b66ffdf1, lambda: _native.promote(root, _boltffi_wire_optional(partition, lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0)), delete_source))
-def promote_to(active_root: str, cold_root: str, partition: str | None, delete_source: bool) -> PromoteSummary:
-    """Promotes sealed `.rshd` segments from `active_root` directly into a separate `cold_root`."""
-    return _boltffi_call(_boltffi_read_d4a279f0b66ffdf1, lambda: _native.promote_to(active_root, cold_root, _boltffi_wire_optional(partition, lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0)), delete_source))
+def promote(root: str, partition: str | None, delete_source: bool, merge: str | None) -> PromoteSummary:
+    """Promotes sealed `.rshd` segments to Zstd `.parquet` across one or all partitions.
+
+    Optional `merge` selects the built-in Parquet layout rule: `"none"`, `"symbol"`, or `"time"`.
+    """
+    return _boltffi_call(_boltffi_read_d4a279f0b66ffdf1, lambda: _native.promote(root, _boltffi_wire_optional(partition, lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0)), delete_source, _boltffi_wire_optional(merge, lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0))))
+def promote_to(active_root: str, cold_root: str, partition: str | None, delete_source: bool, merge: str | None) -> PromoteSummary:
+    """Promotes sealed `.rshd` segments from `active_root` directly into a separate `cold_root`.
+
+    Optional `merge` selects the built-in Parquet layout rule: `"none"`, `"symbol"`, or `"time"`.
+    """
+    return _boltffi_call(_boltffi_read_d4a279f0b66ffdf1, lambda: _native.promote_to(active_root, cold_root, _boltffi_wire_optional(partition, lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0)), delete_source, _boltffi_wire_optional(merge, lambda __boltffi_value_0: _boltffi_wire_string(__boltffi_value_0))))
 def verify(path: str) -> VerifyReport:
     """Verifies integrity of `.rshd` segments and `.committed` Parquet manifests."""
     return _boltffi_read_wire(_boltffi_call(_boltffi_read_d4a279f0b66ffdf1, lambda: _native.verify(path)), lambda reader: VerifyReport._boltffi_from_reader(reader))
@@ -1587,7 +1603,7 @@ def write_ipc(path: str, ipc_bytes: bytes, opts: WriteOptions) -> WriteSummary:
 
 MODULE_NAME = "_recordshredding_native"
 PACKAGE_NAME = "recordshredding_ffi"
-PACKAGE_VERSION = "0.1.0"
+PACKAGE_VERSION = "0.3.0"
 
 __all__ = [
     "MODULE_NAME",

@@ -44,7 +44,7 @@ typedef FfiBuf_u8 (*boltffi_python_boltffi_method_class_19recordshredding_ffi5St
 static boltffi_python_boltffi_method_class_19recordshredding_ffi5Store10checkpoint_fn boltffi_python_boltffi_method_class_19recordshredding_ffi5Store10checkpoint = NULL;
 typedef FfiBuf_u8 (*boltffi_python_boltffi_method_class_19recordshredding_ffi5Store4seal_fn)(uint64_t, const uint8_t *, uintptr_t, uint64_t *);
 static boltffi_python_boltffi_method_class_19recordshredding_ffi5Store4seal_fn boltffi_python_boltffi_method_class_19recordshredding_ffi5Store4seal = NULL;
-typedef FfiBuf_u8 (*boltffi_python_boltffi_method_class_19recordshredding_ffi5Store7promote_fn)(uint64_t, const uint8_t *, uintptr_t, bool, FfiBuf_u8 *);
+typedef FfiBuf_u8 (*boltffi_python_boltffi_method_class_19recordshredding_ffi5Store7promote_fn)(uint64_t, const uint8_t *, uintptr_t, bool, const uint8_t *, uintptr_t, FfiBuf_u8 *);
 static boltffi_python_boltffi_method_class_19recordshredding_ffi5Store7promote_fn boltffi_python_boltffi_method_class_19recordshredding_ffi5Store7promote = NULL;
 typedef FfiBuf_u8 (*boltffi_python_boltffi_method_class_19recordshredding_ffi5Store7compact_fn)(uint64_t, const uint8_t *, uintptr_t, FfiBuf_u8 *);
 static boltffi_python_boltffi_method_class_19recordshredding_ffi5Store7compact_fn boltffi_python_boltffi_method_class_19recordshredding_ffi5Store7compact = NULL;
@@ -70,9 +70,9 @@ typedef FfiBuf_u8 (*boltffi_python_boltffi_function_19recordshredding_ffi7inspec
 static boltffi_python_boltffi_function_19recordshredding_ffi7inspect_fn boltffi_python_boltffi_function_19recordshredding_ffi7inspect = NULL;
 typedef FfiBuf_u8 (*boltffi_python_boltffi_function_19recordshredding_ffi17open_arrow_stream_fn)(const uint8_t *, uintptr_t, const uint8_t *, uintptr_t, uint64_t);
 static boltffi_python_boltffi_function_19recordshredding_ffi17open_arrow_stream_fn boltffi_python_boltffi_function_19recordshredding_ffi17open_arrow_stream = NULL;
-typedef FfiBuf_u8 (*boltffi_python_boltffi_function_19recordshredding_ffi7promote_fn)(const uint8_t *, uintptr_t, const uint8_t *, uintptr_t, bool, FfiBuf_u8 *);
+typedef FfiBuf_u8 (*boltffi_python_boltffi_function_19recordshredding_ffi7promote_fn)(const uint8_t *, uintptr_t, const uint8_t *, uintptr_t, bool, const uint8_t *, uintptr_t, FfiBuf_u8 *);
 static boltffi_python_boltffi_function_19recordshredding_ffi7promote_fn boltffi_python_boltffi_function_19recordshredding_ffi7promote = NULL;
-typedef FfiBuf_u8 (*boltffi_python_boltffi_function_19recordshredding_ffi10promote_to_fn)(const uint8_t *, uintptr_t, const uint8_t *, uintptr_t, const uint8_t *, uintptr_t, bool, FfiBuf_u8 *);
+typedef FfiBuf_u8 (*boltffi_python_boltffi_function_19recordshredding_ffi10promote_to_fn)(const uint8_t *, uintptr_t, const uint8_t *, uintptr_t, const uint8_t *, uintptr_t, bool, const uint8_t *, uintptr_t, FfiBuf_u8 *);
 static boltffi_python_boltffi_function_19recordshredding_ffi10promote_to_fn boltffi_python_boltffi_function_19recordshredding_ffi10promote_to = NULL;
 typedef FfiBuf_u8 (*boltffi_python_boltffi_function_19recordshredding_ffi6verify_fn)(const uint8_t *, uintptr_t, FfiBuf_u8 *);
 static boltffi_python_boltffi_function_19recordshredding_ffi6verify_fn boltffi_python_boltffi_function_19recordshredding_ffi6verify = NULL;
@@ -802,6 +802,10 @@ static int boltffi_python_encode_write_0f82c04ba3dc758d(PyObject *value, PyObjec
 
 static int boltffi_python_encode_write_a33c23bb733cd54d(PyObject *value, PyObject **out_wire, const uint8_t **out_ptr, uintptr_t *out_len) {
     return boltffi_python_encode_wire_codec("write_a33c23bb733cd54d", value, out_wire, out_ptr, out_len);
+}
+
+static int boltffi_python_encode_write_d6391a467412b407(PyObject *value, PyObject **out_wire, const uint8_t **out_ptr, uintptr_t *out_len) {
+    return boltffi_python_encode_wire_codec("write_d6391a467412b407", value, out_wire, out_ptr, out_len);
 }
 
 static int boltffi_python_encode_write_14d497de296cd35f(PyObject *value, PyObject **out_wire, const uint8_t **out_ptr, uintptr_t *out_len) {
@@ -3877,13 +3881,16 @@ static PyObject *boltffi_python_callable_wrapper_boltffi_method_class_19recordsh
     const uint8_t *partition_ptr = NULL;
     uintptr_t partition_len = 0;
     bool delete_source;
+    PyObject *merge_wire = NULL;
+    const uint8_t *merge_ptr = NULL;
+    uintptr_t merge_len = 0;
     FfiBuf_u8 return_success;
     FfiBuf_u8 return_error = {0};
     PyObject *error = NULL;
     PyObject *result = NULL;
     (void)self;
-    if (nargs != 3) {
-        PyErr_Format(PyExc_TypeError, "_boltffi_store_promote() takes 3 positional arguments but %zd were given", nargs);
+    if (nargs != 4) {
+        PyErr_Format(PyExc_TypeError, "_boltffi_store_promote() takes 4 positional arguments but %zd were given", nargs);
         goto done;
     }
     if (boltffi_python_boltffi_method_class_19recordshredding_ffi5Store7promote == NULL) {
@@ -3894,6 +3901,9 @@ static PyObject *boltffi_python_callable_wrapper_boltffi_method_class_19recordsh
         goto done;
     }
     if (!boltffi_python_parse_bool(args[2], &delete_source)) {
+        goto done;
+    }
+    if (!boltffi_python_wire_raw(args[3], &merge_wire, &merge_ptr, &merge_len)) {
         goto done;
     }
 
@@ -3910,7 +3920,7 @@ static PyObject *boltffi_python_callable_wrapper_boltffi_method_class_19recordsh
         Py_DECREF(__boltffi_class_handle);
         if (!__boltffi_class_valid) goto done;
     }
-    return_error = boltffi_python_boltffi_method_class_19recordshredding_ffi5Store7promote(receiver, partition_ptr, partition_len, delete_source, &return_success);
+    return_error = boltffi_python_boltffi_method_class_19recordshredding_ffi5Store7promote(receiver, partition_ptr, partition_len, delete_source, merge_ptr, merge_len, &return_success);
     if (return_error.len != 0) {
         error = boltffi_python_decode_owned_raw_wire(return_error);
         if (error != NULL) {
@@ -3921,6 +3931,7 @@ static PyObject *boltffi_python_callable_wrapper_boltffi_method_class_19recordsh
     result = boltffi_python_decode_owned_promote_summary(return_success);
 done:
     Py_XDECREF(partition_wire);
+    Py_XDECREF(merge_wire);
     Py_XDECREF(error);
     return result;
 }
@@ -4521,13 +4532,16 @@ static PyObject *boltffi_python_callable_wrapper_boltffi_function_19recordshredd
     const uint8_t *partition_ptr = NULL;
     uintptr_t partition_len = 0;
     bool delete_source;
+    PyObject *merge_wire = NULL;
+    const uint8_t *merge_ptr = NULL;
+    uintptr_t merge_len = 0;
     FfiBuf_u8 return_success;
     FfiBuf_u8 return_error = {0};
     PyObject *error = NULL;
     PyObject *result = NULL;
     (void)self;
-    if (nargs != 3) {
-        PyErr_Format(PyExc_TypeError, "promote() takes 3 positional arguments but %zd were given", nargs);
+    if (nargs != 4) {
+        PyErr_Format(PyExc_TypeError, "promote() takes 4 positional arguments but %zd were given", nargs);
         goto done;
     }
     if (boltffi_python_boltffi_function_19recordshredding_ffi7promote == NULL) {
@@ -4543,8 +4557,11 @@ static PyObject *boltffi_python_callable_wrapper_boltffi_function_19recordshredd
     if (!boltffi_python_parse_bool(args[2], &delete_source)) {
         goto done;
     }
+    if (!boltffi_python_wire_raw(args[3], &merge_wire, &merge_ptr, &merge_len)) {
+        goto done;
+    }
 
-    return_error = boltffi_python_boltffi_function_19recordshredding_ffi7promote(root_ptr, root_len, partition_ptr, partition_len, delete_source, &return_success);
+    return_error = boltffi_python_boltffi_function_19recordshredding_ffi7promote(root_ptr, root_len, partition_ptr, partition_len, delete_source, merge_ptr, merge_len, &return_success);
     if (return_error.len != 0) {
         error = boltffi_python_decode_owned_raw_wire(return_error);
         if (error != NULL) {
@@ -4556,6 +4573,7 @@ static PyObject *boltffi_python_callable_wrapper_boltffi_function_19recordshredd
 done:
     Py_XDECREF(root_wire);
     Py_XDECREF(partition_wire);
+    Py_XDECREF(merge_wire);
     Py_XDECREF(error);
     return result;
 }
@@ -4572,13 +4590,16 @@ static PyObject *boltffi_python_callable_wrapper_boltffi_function_19recordshredd
     const uint8_t *partition_ptr = NULL;
     uintptr_t partition_len = 0;
     bool delete_source;
+    PyObject *merge_wire = NULL;
+    const uint8_t *merge_ptr = NULL;
+    uintptr_t merge_len = 0;
     FfiBuf_u8 return_success;
     FfiBuf_u8 return_error = {0};
     PyObject *error = NULL;
     PyObject *result = NULL;
     (void)self;
-    if (nargs != 4) {
-        PyErr_Format(PyExc_TypeError, "promote_to() takes 4 positional arguments but %zd were given", nargs);
+    if (nargs != 5) {
+        PyErr_Format(PyExc_TypeError, "promote_to() takes 5 positional arguments but %zd were given", nargs);
         goto done;
     }
     if (boltffi_python_boltffi_function_19recordshredding_ffi10promote_to == NULL) {
@@ -4597,8 +4618,11 @@ static PyObject *boltffi_python_callable_wrapper_boltffi_function_19recordshredd
     if (!boltffi_python_parse_bool(args[3], &delete_source)) {
         goto done;
     }
+    if (!boltffi_python_wire_raw(args[4], &merge_wire, &merge_ptr, &merge_len)) {
+        goto done;
+    }
 
-    return_error = boltffi_python_boltffi_function_19recordshredding_ffi10promote_to(active_root_ptr, active_root_len, cold_root_ptr, cold_root_len, partition_ptr, partition_len, delete_source, &return_success);
+    return_error = boltffi_python_boltffi_function_19recordshredding_ffi10promote_to(active_root_ptr, active_root_len, cold_root_ptr, cold_root_len, partition_ptr, partition_len, delete_source, merge_ptr, merge_len, &return_success);
     if (return_error.len != 0) {
         error = boltffi_python_decode_owned_raw_wire(return_error);
         if (error != NULL) {
@@ -4611,6 +4635,7 @@ done:
     Py_XDECREF(active_root_wire);
     Py_XDECREF(cold_root_wire);
     Py_XDECREF(partition_wire);
+    Py_XDECREF(merge_wire);
     Py_XDECREF(error);
     return result;
 }

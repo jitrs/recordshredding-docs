@@ -377,6 +377,7 @@ def promote(
     cold_root: PathLike | None = None,
     partition: str | None = None,
     delete_source: bool = False,
+    merge: str | None = None,
 ) -> PromoteSummary:
     """Promote sealed ``.rshd`` segments into Zstd-compressed cold ``.parquet`` archives.
 
@@ -387,6 +388,7 @@ def promote(
         cold_root: Optional separate cold tier destination directory (e.g., HDD).
         partition: Optional single partition label (``"/"``-joined); ``None`` promotes all partitions.
         delete_source: Remove promoted ``.rshd`` source files after atomic manifest commit.
+        merge: Optional built-in Parquet layout rule: ``"none"``, ``"symbol"``, or ``"time"``.
 
     Returns:
         A ``PromoteSummary`` with promoted ``segment_ids``, ``series_count``, ``total_rows``,
@@ -396,8 +398,10 @@ def promote(
         RecordShreddingError: If a sealed segment is unreadable/corrupt or I/O fails.
     """
     if cold_root is not None:
-        return _ffi.promote_to(os.fspath(root), os.fspath(cold_root), partition, delete_source)
-    return _ffi.promote(os.fspath(root), partition, delete_source)
+        return _ffi.promote_to(
+            os.fspath(root), os.fspath(cold_root), partition, delete_source, merge
+        )
+    return _ffi.promote(os.fspath(root), partition, delete_source, merge)
 
 
 def compact(root: PathLike, *, partition: str | None = None) -> CompactSummary:
@@ -687,13 +691,18 @@ class Store:
         return self._inner.seal(partition)
 
     def promote(
-        self, *, partition: str | None = None, delete_source: bool = False
+        self,
+        *,
+        partition: str | None = None,
+        delete_source: bool = False,
+        merge: str | None = None,
     ) -> PromoteSummary:
         """Promote sealed ``.rshd`` segments to Zstd-compressed cold ``.parquet`` archives.
 
         Args:
             partition: Optional partition label; ``None`` promotes all partitions.
             delete_source: Remove promoted ``.rshd`` files after atomic commit.
+            merge: Optional built-in Parquet layout rule: ``"none"``, ``"symbol"``, or ``"time"``.
 
         Returns:
             A ``PromoteSummary``.
@@ -701,7 +710,7 @@ class Store:
         Raises:
             RecordShreddingError: Always raised in ``in_memory()`` mode or on I/O failure.
         """
-        return self._inner.promote(partition, delete_source)
+        return self._inner.promote(partition, delete_source, merge)
 
     def compact(self, *, partition: str | None = None) -> CompactSummary:
         """Compact multiple committed cold Parquet manifests into one superseding archive.

@@ -405,8 +405,11 @@ class Store:
         """Stage 3: Commits durable checkpoints (fails fast in memory mode)."""
     def seal(self, partition: str | None) -> int:
         """Stage 4: Seals one partition (or all open writers when `partition` is `None`)."""
-    def promote(self, partition: str | None, delete_source: bool) -> PromoteSummary:
-        """Promotes sealed `.rshd` segments to Zstd `.parquet`."""
+    def promote(self, partition: str | None, delete_source: bool, merge: str | None) -> PromoteSummary:
+        """Promotes sealed `.rshd` segments to Zstd `.parquet`.
+
+        Optional `merge` selects the built-in Parquet layout rule: `"none"`, `"symbol"`, or `"time"`.
+        """
     def compact(self, partition: str | None) -> CompactSummary:
         """Compacts committed Parquet archives."""
     def export(self, dest: str, format: ExportFormat, opts: QueryOptions) -> ExportSummary:
@@ -441,10 +444,16 @@ def open_arrow_stream(path: str, opts: QueryOptions, out_stream_addr: int) -> No
     Intended strictly for BoltFFI language-binding glue (e.g. Python `ctypes.addressof`) where
     `out_stream_addr` points to a caller-allocated, properly aligned `FFI_ArrowArrayStream` slot.
     """
-def promote(root: str, partition: str | None, delete_source: bool) -> PromoteSummary:
-    """Promotes sealed `.rshd` segments to Zstd `.parquet` across one or all partitions."""
-def promote_to(active_root: str, cold_root: str, partition: str | None, delete_source: bool) -> PromoteSummary:
-    """Promotes sealed `.rshd` segments from `active_root` directly into a separate `cold_root`."""
+def promote(root: str, partition: str | None, delete_source: bool, merge: str | None) -> PromoteSummary:
+    """Promotes sealed `.rshd` segments to Zstd `.parquet` across one or all partitions.
+
+    Optional `merge` selects the built-in Parquet layout rule: `"none"`, `"symbol"`, or `"time"`.
+    """
+def promote_to(active_root: str, cold_root: str, partition: str | None, delete_source: bool, merge: str | None) -> PromoteSummary:
+    """Promotes sealed `.rshd` segments from `active_root` directly into a separate `cold_root`.
+
+    Optional `merge` selects the built-in Parquet layout rule: `"none"`, `"symbol"`, or `"time"`.
+    """
 def verify(path: str) -> VerifyReport:
     """Verifies integrity of `.rshd` segments and `.committed` Parquet manifests."""
 def write_ipc(path: str, ipc_bytes: bytes, opts: WriteOptions) -> WriteSummary:

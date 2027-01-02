@@ -167,7 +167,7 @@ FfiBuf_u8 boltffi_method_class_19recordshredding_ffi5Store17open_arrow_stream(ui
 FfiBuf_u8 boltffi_method_class_19recordshredding_ffi5Store5flush(uint64_t receiver, uint64_t *return_out);
 FfiBuf_u8 boltffi_method_class_19recordshredding_ffi5Store10checkpoint(uint64_t receiver, uint64_t *return_out);
 FfiBuf_u8 boltffi_method_class_19recordshredding_ffi5Store4seal(uint64_t receiver, const uint8_t *partition_ptr, uintptr_t partition_len, uint64_t *return_out);
-FfiBuf_u8 boltffi_method_class_19recordshredding_ffi5Store7promote(uint64_t receiver, const uint8_t *partition_ptr, uintptr_t partition_len, bool delete_source, FfiBuf_u8 *return_out);
+FfiBuf_u8 boltffi_method_class_19recordshredding_ffi5Store7promote(uint64_t receiver, const uint8_t *partition_ptr, uintptr_t partition_len, bool delete_source, const uint8_t *merge_ptr, uintptr_t merge_len, FfiBuf_u8 *return_out);
 FfiBuf_u8 boltffi_method_class_19recordshredding_ffi5Store7compact(uint64_t receiver, const uint8_t *partition_ptr, uintptr_t partition_len, FfiBuf_u8 *return_out);
 FfiBuf_u8 boltffi_method_class_19recordshredding_ffi5Store6export(uint64_t receiver, const uint8_t *dest_ptr, uintptr_t dest_len, ___ExportFormat format, const uint8_t *opts_ptr, uintptr_t opts_len, FfiBuf_u8 *return_out);
 FfiBuf_u8 boltffi_method_class_19recordshredding_ffi5Store10schema_ipc(uint64_t receiver, FfiBuf_u8 *return_out);
@@ -180,8 +180,8 @@ FfiBuf_u8 boltffi_function_19recordshredding_ffi7compact(const uint8_t *root_ptr
 FfiBuf_u8 boltffi_function_19recordshredding_ffi6export(const uint8_t *src_ptr, uintptr_t src_len, const uint8_t *dest_ptr, uintptr_t dest_len, ___ExportFormat format, const uint8_t *opts_ptr, uintptr_t opts_len, FfiBuf_u8 *return_out);
 FfiBuf_u8 boltffi_function_19recordshredding_ffi7inspect(const uint8_t *path_ptr, uintptr_t path_len, FfiBuf_u8 *return_out);
 FfiBuf_u8 boltffi_function_19recordshredding_ffi17open_arrow_stream(const uint8_t *path_ptr, uintptr_t path_len, const uint8_t *opts_ptr, uintptr_t opts_len, uint64_t out_stream_addr);
-FfiBuf_u8 boltffi_function_19recordshredding_ffi7promote(const uint8_t *root_ptr, uintptr_t root_len, const uint8_t *partition_ptr, uintptr_t partition_len, bool delete_source, FfiBuf_u8 *return_out);
-FfiBuf_u8 boltffi_function_19recordshredding_ffi10promote_to(const uint8_t *active_root_ptr, uintptr_t active_root_len, const uint8_t *cold_root_ptr, uintptr_t cold_root_len, const uint8_t *partition_ptr, uintptr_t partition_len, bool delete_source, FfiBuf_u8 *return_out);
+FfiBuf_u8 boltffi_function_19recordshredding_ffi7promote(const uint8_t *root_ptr, uintptr_t root_len, const uint8_t *partition_ptr, uintptr_t partition_len, bool delete_source, const uint8_t *merge_ptr, uintptr_t merge_len, FfiBuf_u8 *return_out);
+FfiBuf_u8 boltffi_function_19recordshredding_ffi10promote_to(const uint8_t *active_root_ptr, uintptr_t active_root_len, const uint8_t *cold_root_ptr, uintptr_t cold_root_len, const uint8_t *partition_ptr, uintptr_t partition_len, bool delete_source, const uint8_t *merge_ptr, uintptr_t merge_len, FfiBuf_u8 *return_out);
 FfiBuf_u8 boltffi_function_19recordshredding_ffi6verify(const uint8_t *path_ptr, uintptr_t path_len, FfiBuf_u8 *return_out);
 FfiBuf_u8 boltffi_function_19recordshredding_ffi9write_ipc(const uint8_t *path_ptr, uintptr_t path_len, const uint8_t *ipc_bytes_ptr, uintptr_t ipc_bytes_len, const uint8_t *opts_ptr, uintptr_t opts_len, FfiBuf_u8 *return_out);
 

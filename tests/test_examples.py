@@ -22,7 +22,10 @@ def test_example_script_runs_cleanly(script: Path, tmp_path: Path) -> None:
     if spec is None or (
         spec.origin is not None and Path(spec.origin).resolve().is_relative_to(PKG_ROOT.resolve())
     ):
-        env["PYTHONPATH"] = str(PKG_ROOT)
+        existing_pp = env.get("PYTHONPATH")
+        env["PYTHONPATH"] = (
+            f"{PKG_ROOT}{os.pathsep}{existing_pp}" if existing_pp else str(PKG_ROOT)
+        )
     res = subprocess.run(
         [sys.executable, str(script)],
         cwd=tmp_path,
