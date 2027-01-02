@@ -114,15 +114,17 @@ def write(data: TableInput, path: PathLike, *, key: str | None=None, series: str
         RecordShreddingError: On schema mismatch, null violation, ordering violation, or I/O error.
     """
 
-def promote(root: PathLike, *, cold_root: PathLike | None=None, partition: str | None=None, delete_source: bool=False) -> PromoteSummary:
+def promote(root: PathLike, *, cold_root: PathLike | None=None, partition: str | None=None, delete_source: bool=False, merge: str | None=None) -> PromoteSummary:
     """Promote sealed ``.rshd`` segments into Zstd-compressed cold ``.parquet`` archives.
 
     Only sealed, uncovered segments are promoted; open live segments are left untouched.
 
     Args:
         root: Dataset root directory.
+        cold_root: Optional separate cold tier destination directory (e.g., HDD).
         partition: Optional single partition label (``"/"``-joined); ``None`` promotes all partitions.
         delete_source: Remove promoted ``.rshd`` source files after atomic manifest commit.
+        merge: Optional built-in Parquet layout rule: ``"none"``, ``"symbol"``, or ``"time"``.
 
     Returns:
         A ``PromoteSummary`` with promoted ``segment_ids``, ``series_count``, ``total_rows``,
@@ -314,12 +316,13 @@ class Store:
             Total rows in the sealed segment(s).
         """
 
-    def promote(self, *, partition: str | None=None, delete_source: bool=False) -> PromoteSummary:
+    def promote(self, *, partition: str | None=None, delete_source: bool=False, merge: str | None=None) -> PromoteSummary:
         """Promote sealed ``.rshd`` segments to Zstd-compressed cold ``.parquet`` archives.
 
         Args:
             partition: Optional partition label; ``None`` promotes all partitions.
             delete_source: Remove promoted ``.rshd`` files after atomic commit.
+            merge: Optional built-in Parquet layout rule: ``"none"``, ``"symbol"``, or ``"time"``.
 
         Returns:
             A ``PromoteSummary``.
